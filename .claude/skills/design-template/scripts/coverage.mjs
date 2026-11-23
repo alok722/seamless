@@ -1,0 +1,32 @@
+import { chromium } from 'playwright'
+
+const [filter = '', port = '5198'] = process.argv.slice(2)
+const wanted = filter ? filter.split(',') : null
+const b = await chromium.launch()
+const p = await b.newPage()
+await p.goto(`http://localhost:${port}/`)
+const rows = (await p.evaluate(async () => {
+  const { IDEAS } = await import('/src/templates/ideas/index.ts')
+  const G = 8
+  return IDEAS.map((d) => {
+    const L = d.build(d.slides, 'portrait')
+    const W = d.slides * 1080, H = 1350
+    const cols = Math.ceil(W / G), rws = Math.ceil(H / G)
+    const grid = new Uint8Array(cols * rws)
+    for (const s of L.slots) for (let x = Math.max(0, Math.floor(s.x / G)); x < Math.min(cols, Math.ceil((s.x + s.width) / G)); x++) for (let y = Math.max(0, Math.floor(s.y / G)); y < Math.min(rws, Math.ceil((s.y + s.height) / G)); y++) grid[y * cols + x] = 1
+    const cover = grid.reduce((a, v) => a + v, 0) / grid.length
+    const biggest = Math.max(...L.slots.map((s) => (s.width * s.height) / (1080 * H)))
+    return [d.occasion, d.id, d.slides, d.slots, +(cover * 100).toFixed(1), +(biggest * 100).toFixed(1)]
+  })
+})).filter((r) => !wanted || wanted.includes(r[0]) || wanted.includes(r[1]))
+for (const r of rows) console.log(`${r[4] < 40 ? 'LOW ' : 'ok  '} ${String(r[4]).padStart(5)}% canvas  biggest ${String(r[5]).padStart(5)}% of a slide  ${r[1]}`)
+const covers = rows.map((r) => r[4]).sort((a, b) => a - b)
+const q = (f) => covers[Math.floor(f * (covers.length - 1))]
+console.log(`\ndesigns ${rows.length}  photo coverage of canvas: min ${q(0)}%  p25 ${q(0.25)}%  median ${q(0.5)}%  p75 ${q(0.75)}%  max ${q(1)}%`)
+const byOcc = {}
+for (const r of rows) (byOcc[r[0]] ??= []).push(r[4])
+console.log(Object.entries(byOcc).map(([o, v]) => `${o} ${(v.reduce((a, b) => a + b, 0) / v.length).toFixed(0)}%`).join('  '))
+const big = rows.map((r) => r[5]).sort((a, b) => a - b)
+console.log(`biggest single photo (share of one slide): median ${big[Math.floor(big.length / 2)]}%`)
+await b.close()
+
