@@ -9,6 +9,7 @@ import { IDEAS as wedding } from './themes/wedding'
 import { IDEAS as graduation } from './themes/graduation'
 import { IDEAS as baby } from './themes/baby'
 import { IDEAS as holidays } from './themes/holidays'
+import { IDEAS as diwali } from './themes/diwali'
 import { IDEAS as newYear } from './themes/new-year'
 import { IDEAS as summer } from './themes/summer'
 import { IDEAS as roadTrip } from './themes/road-trip'
@@ -41,6 +42,7 @@ export const IDEAS: Idea[] = [
   ...graduation,
   ...baby,
   ...holidays,
+  ...diwali,
   ...newYear,
   ...summer,
   ...roadTrip,

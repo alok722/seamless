@@ -8,6 +8,7 @@ export const OCCASIONS = [
   { id: 'graduation', name: 'Graduation' },
   { id: 'baby', name: 'Baby' },
   { id: 'holidays', name: 'Holidays' },
+  { id: 'diwali', name: 'Diwali' },
   { id: 'new-year', name: 'New Year' },
   { id: 'summer', name: 'Summer' },
   { id: 'road-trip', name: 'Road trip' },
