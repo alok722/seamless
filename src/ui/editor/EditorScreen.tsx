@@ -13,6 +13,7 @@ import { createEditorStore } from '../../store/editorStore'
 import { withImportProgress } from '../importProgress'
 import { notifyFailures, useNotices } from '../notices'
 import { ImportPill } from './ImportPill'
+import { BackgroundPanel } from './BackgroundPanel'
 import { CanvasView } from './CanvasView'
 import { EditorContext, type EditorContextValue } from './editorContext'
 import { ExportDialog } from './ExportDialog'
@@ -135,6 +136,7 @@ function EditorLoaded({ initialDoc, initialPhotos }: { initialDoc: ProjectDoc; i
         <div className="editor__body" inert={exporting}>
           <LeftRail open={panel} onToggle={(k) => setPanel((p) => (p === k ? null : k))} />
           {panel === 'photos' && <PhotosPanel />}
+          {panel === 'background' && <BackgroundPanel />}
           <main className="editor__center">
             <CanvasView />
             <SlideControls />

@@ -3,9 +3,17 @@ import type { EditorStore } from '../../store/editorStore'
 import { contentBounds } from './editorContext'
 import type { ViewportStore } from './viewportStore'
 
+const NON_TEXT_INPUTS = new Set(['range', 'color', 'checkbox', 'radio', 'button'])
+
 function typing(target: EventTarget | null) {
   const el = target as HTMLElement | null
-  return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)
+  if (!el) return false
+  if (el instanceof HTMLInputElement) return !NON_TEXT_INPUTS.has(el.type)
+  return el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable
+}
+
+function nativeControl(target: EventTarget | null) {
+  return target instanceof HTMLInputElement && NON_TEXT_INPUTS.has(target.type)
 }
 
 const ARROWS: Record<string, [number, number]> = {
@@ -22,6 +30,7 @@ export function useShortcuts(store: EditorStore, viewport: ViewportStore, enable
       if (typing(e.target)) return
       const s = store.getState()
       const mod = e.metaKey || e.ctrlKey
+      if (nativeControl(e.target) && !mod) return
       const key = e.key.toLowerCase()
       if (mod && key === 'z') {
         e.preventDefault()

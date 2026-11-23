@@ -168,3 +168,32 @@ test('undo bumps modifiedAt so autosave and home ordering see a change', () => {
   s.getState().undo()
   expect(s.getState().doc.modifiedAt).toBeGreaterThan(t)
 })
+
+test('setBackground is one undo step', () => {
+  const s = storeWith1Item()
+  s.getState().setBackground({ kind: 'linear', angle: 90, stops: [{ offset: 0, color: '#000000' }, { offset: 1, color: '#ffffff' }] })
+  expect(s.getState().doc.background.kind).toBe('linear')
+  s.getState().undo()
+  expect(s.getState().doc.background).toEqual({ kind: 'solid', color: '#ffffff' })
+})
+
+test('updateItems patches several items in one commit', () => {
+  const s = storeWithItems(['a', 'b', 'c'])
+  s.getState().updateItems(['a', 'c'], { opacity: 0.5 })
+  expect(s.getState().doc.items.map((i) => i.opacity)).toEqual([0.5, 1, 0.5])
+  s.getState().undo()
+  expect(s.getState().doc.items.map((i) => i.opacity)).toEqual([1, 1, 1])
+})
+
+test('slider gesture produces a single undo step', () => {
+  const s = storeWith1Item()
+  s.getState().beginGesture()
+  for (const r of [10, 20, 30])
+    s.getState().updateGesture((d) => {
+      const it = d.items[0]
+      if (it.kind === 'photo') it.cornerRadius = r
+    })
+  s.getState().endGesture()
+  s.getState().undo()
+  expect(s.getState().doc.items[0]).toMatchObject({ cornerRadius: 0 })
+})

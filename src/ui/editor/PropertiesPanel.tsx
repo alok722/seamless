@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { canvasSize, FORMATS } from '../../model/formats'
-import type { PhotoItem } from '../../model/types'
+import type { PhotoItem, ProjectDoc } from '../../model/types'
 import { useEditor, useEditorContext } from './editorContext'
+import { ColorField } from './fields/ColorField'
+import { SliderField } from './fields/SliderField'
 
 function NumField({
   label,
@@ -60,6 +62,11 @@ function NumField({
   )
 }
 
+function withPhoto(d: ProjectDoc, id: string, f: (it: PhotoItem) => void) {
+  const it = d.items.find((i) => i.id === id)
+  if (it?.kind === 'photo') f(it)
+}
+
 function ItemProps({ item }: { item: PhotoItem }) {
   const { store } = useEditorContext()
   const s = store.getState()
@@ -74,6 +81,36 @@ function ItemProps({ item }: { item: PhotoItem }) {
         <NumField label="H" testId="prop-h" value={item.height} onCommit={(height) => patch({ height: Math.max(1, height) })} />
         <NumField label="Rotate" testId="prop-rotation" value={item.rotation} onCommit={(rotation) => patch({ rotation })} />
       </div>
+      <h3>Frame</h3>
+      <SliderField
+        label="Corner radius"
+        testId="prop-radius"
+        min={0}
+        max={300}
+        value={item.cornerRadius}
+        mutate={(d, v) => withPhoto(d, item.id, (it) => (it.cornerRadius = v))}
+      />
+      <SliderField
+        label="Border"
+        testId="prop-border"
+        min={0}
+        max={80}
+        value={item.borderWidth}
+        mutate={(d, v) => withPhoto(d, item.id, (it) => (it.borderWidth = v))}
+      />
+      {item.borderWidth > 0 && (
+        <ColorField label="Border colour" testId="prop-border-color" value={item.borderColor} mutate={(d, c) => withPhoto(d, item.id, (it) => (it.borderColor = c))} />
+      )}
+      <SliderField
+        label="Opacity"
+        testId="prop-opacity"
+        min={0}
+        max={100}
+        scale={100}
+        unit="%"
+        value={item.opacity}
+        mutate={(d, v) => withPhoto(d, item.id, (it) => (it.opacity = v))}
+      />
       <h3>Arrange</h3>
       <div className="btn-row">
         <button className="btn" data-testid="layer-front" onClick={() => s.reorder(item.id, 'front')}>

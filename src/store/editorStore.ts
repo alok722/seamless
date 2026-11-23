@@ -1,7 +1,7 @@
 import { produce } from 'immer'
 import { createStore, type StoreApi } from 'zustand/vanilla'
 import { resizeProject } from '../model/project'
-import type { Format, Item, PhotoItem, ProjectDoc } from '../model/types'
+import type { Background, Format, Item, PhotoItem, ProjectDoc, StickerItem, TextItem } from '../model/types'
 import { History } from './history'
 
 export interface EditorState {
@@ -19,6 +19,8 @@ export interface EditorState {
   select(ids: string[]): void
   addItems(items: Item[]): void
   updateItem(id: string, patch: Partial<PhotoItem>): void
+  updateItems(ids: string[], patch: Partial<PhotoItem> | Partial<TextItem> | Partial<StickerItem>): void
+  setBackground(bg: Background): void
   removeSelected(): void
   duplicateSelected(): void
   reorder(id: string, to: 'forward' | 'backward' | 'front' | 'back'): void
@@ -112,6 +114,18 @@ export function createEditorStore(initial: ProjectDoc): EditorStore {
         get().commit((d) => {
           const it = d.items.find((i) => i.id === id)
           if (it) Object.assign(it, patch)
+        }),
+
+      updateItems: (ids, patch) => {
+        const set = new Set(ids)
+        get().commit((d) => {
+          for (const it of d.items) if (set.has(it.id)) Object.assign(it, patch)
+        })
+      },
+
+      setBackground: (bg) =>
+        get().commit((d) => {
+          d.background = bg
         }),
 
       removeSelected: () => {

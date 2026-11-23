@@ -1,0 +1,85 @@
+import type Konva from 'konva'
+import { memo } from 'react'
+import { Shape } from 'react-konva'
+import type { PhotoItem } from '../../../model/types'
+import { drawPhoto, roundedRectPath } from '../../../render/draw'
+
+export interface PhotoNodeHandlers {
+  onSelect(id: string): void
+  onGestureStart(id: string): void
+  onGestureEnd(id: string, node: Konva.Node): void
+}
+
+const PLACEHOLDER_FILL = 'rgba(120, 120, 132, 0.2)'
+const PLACEHOLDER_MARK = 'rgba(70, 70, 80, 0.6)'
+
+function drawPlaceholder(ctx: CanvasRenderingContext2D, item: PhotoItem) {
+  const { width: w, height: h } = item
+  roundedRectPath(ctx, w, h, item.cornerRadius)
+  ctx.fillStyle = PLACEHOLDER_FILL
+  ctx.fill()
+  if (item.photoId) return
+  const s = Math.min(w, h, 240) * 0.18
+  ctx.beginPath()
+  ctx.moveTo(w / 2 - s, h / 2)
+  ctx.lineTo(w / 2 + s, h / 2)
+  ctx.moveTo(w / 2, h / 2 - s)
+  ctx.lineTo(w / 2, h / 2 + s)
+  ctx.lineWidth = Math.max(2, s / 6)
+  ctx.lineCap = 'round'
+  ctx.strokeStyle = PLACEHOLDER_MARK
+  ctx.stroke()
+}
+
+export const PhotoNode = memo(function PhotoNode({
+  item,
+  image,
+  parked,
+  draggable,
+  handlers,
+}: {
+  item: PhotoItem
+  image: ImageBitmap | undefined
+  parked: boolean
+  draggable: boolean
+  handlers: PhotoNodeHandlers
+}) {
+  return (
+    <Shape
+      id={item.id}
+      name="item"
+      x={item.x + item.width / 2}
+      y={item.y + item.height / 2}
+      width={item.width}
+      height={item.height}
+      offsetX={item.width / 2}
+      offsetY={item.height / 2}
+      rotation={item.rotation}
+      opacity={item.opacity * (parked ? 0.35 : 1)}
+      draggable={draggable}
+      sceneFunc={(context, shape) => {
+        const ctx = context._context
+        const live = { ...item, width: shape.width(), height: shape.height() }
+        if (!image) drawPlaceholder(ctx, live)
+        drawPhoto(ctx, live, image)
+      }}
+      hitFunc={(context, shape) => {
+        context.beginPath()
+        context.rect(0, 0, shape.width(), shape.height())
+        context.closePath()
+        context.fillStrokeShape(shape)
+      }}
+      onMouseDown={() => handlers.onSelect(item.id)}
+      onDragStart={() => handlers.onGestureStart(item.id)}
+      onDragEnd={(e) => handlers.onGestureEnd(item.id, e.target)}
+      onTransformStart={() => handlers.onGestureStart(item.id)}
+      onTransform={(e) => {
+        const n = e.target
+        const w = Math.max(5, Math.abs(n.width() * n.scaleX()))
+        const h = Math.max(5, Math.abs(n.height() * n.scaleY()))
+        n.setAttrs({ scaleX: 1, scaleY: 1, width: w, height: h, offsetX: w / 2, offsetY: h / 2 })
+      }}
+      onTransformEnd={(e) => handlers.onGestureEnd(item.id, e.target)}
+    />
+  )
+})

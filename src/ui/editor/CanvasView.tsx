@@ -5,9 +5,11 @@ import { Layer, Rect, Stage, Transformer } from 'react-konva'
 import { canvasSize, FORMATS } from '../../model/formats'
 import { isParked } from '../../model/geometry'
 import { newPhotoItem } from '../../model/project'
+import { blurredCover } from '../../render/assets'
 import type { PhotoRecord } from '../../model/types'
 import { contentBounds, PHOTO_DRAG_TYPE, useEditor, useEditorContext, useViewport } from './editorContext'
-import { PhotoNode, type PhotoNodeHandlers } from './PhotoNode'
+import { BackgroundNode } from './nodes/BackgroundNode'
+import { PhotoNode, type PhotoNodeHandlers } from './nodes/PhotoNode'
 import { SlideGuides } from './SlideGuides'
 import { useThemeColors } from '../useThemeColors'
 
@@ -45,6 +47,10 @@ export function CanvasView() {
   const trRef = useRef<Konva.Transformer>(null)
   const spaceHeld = useSpaceHeld()
   const { width, height } = canvasSize(doc)
+  const bg = doc.background
+  const bgImage = bg.kind === 'photo' ? images.get(bg.photoId) : undefined
+  const bgBlur = bg.kind === 'photo' ? bg.blur : 0
+  const bgCanvas = useMemo(() => (bgImage ? blurredCover(bgImage, width, height, bgBlur) : null), [bgImage, bgBlur, width, height])
 
   useEffect(() => {
     const el = wrapRef.current!
@@ -157,7 +163,8 @@ export function CanvasView() {
         }}
       >
         <Layer>
-          <Rect name="canvas-bg" x={0} y={0} width={width} height={height} fill={doc.background.kind === 'solid' ? doc.background.color : '#ffffff'} />
+          <BackgroundNode doc={doc} width={width} height={height} background={bgCanvas} />
+          <Rect name="canvas-bg" x={0} y={0} width={width} height={height} fill="transparent" />
           {doc.items.map((it) =>
             it.kind !== 'photo' ? null : (
             <PhotoNode
