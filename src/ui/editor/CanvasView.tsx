@@ -10,6 +10,7 @@ import type { PhotoRecord } from '../../model/types'
 import { contentBounds, PHOTO_DRAG_TYPE, useEditor, useEditorContext, useViewport } from './editorContext'
 import { BackgroundNode } from './nodes/BackgroundNode'
 import { PhotoNode } from './nodes/PhotoNode'
+import { ShapeNode } from './nodes/ShapeNode'
 import { StickerNode } from './nodes/StickerNode'
 import { TextNode, type TextNodeHandlers } from './nodes/TextNode'
 import { TextEditOverlay } from './TextEditOverlay'
@@ -282,7 +283,9 @@ export function CanvasView() {
                 draggable={!spaceHeld}
                 handlers={handlers}
               />
-            ) : null,
+            ) : (
+              <ShapeNode key={it.id} item={it} parked={isParked(it, width)} draggable={!spaceHeld} handlers={handlers} />
+            ),
           )}
         </Layer>
         <Layer listening={false}>

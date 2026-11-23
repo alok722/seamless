@@ -3,7 +3,7 @@ import { createStore, type StoreApi } from 'zustand/vanilla'
 import { canvasSize } from '../model/formats'
 import { isParked, panCrop, readingOrder, zoomCrop } from '../model/geometry'
 import { resizeProject } from '../model/project'
-import type { Background, Format, Item, PhotoItem, ProjectDoc, StickerItem, TextItem, TextStyle } from '../model/types'
+import type { Background, Format, Item, PhotoItem, ProjectDoc, ShapeItem, StickerItem, TextItem, TextStyle } from '../model/types'
 import { applyTemplate } from '../templates/apply'
 import type { TemplateOption } from '../templates/types'
 import { History } from './history'
@@ -33,7 +33,7 @@ export interface EditorState {
   select(ids: string[]): void
   addItems(items: Item[]): void
   updateItem(id: string, patch: Partial<PhotoItem>): void
-  updateItems(ids: string[], patch: Partial<PhotoItem> | Partial<TextItem> | Partial<StickerItem>): void
+  updateItems(ids: string[], patch: Partial<PhotoItem> | Partial<TextItem> | Partial<StickerItem> | Partial<ShapeItem>): void
   setBackground(bg: Background): void
   removeSelected(): void
   duplicateSelected(): void

@@ -1,4 +1,8 @@
-import type { Background } from '../../model/types'
+import { useCallback } from 'react'
+import { Shuffle } from 'lucide-react'
+import type { Background, PatternStyle } from '../../model/types'
+import { drawPattern, PATTERN_PALETTES } from '../../render/patterns'
+import { MiniCanvas } from '../MiniCanvas'
 import { BlobImage } from '../BlobImage'
 import { useEditor, useEditorContext } from './editorContext'
 import { ColorField } from './fields/ColorField'
@@ -17,6 +21,15 @@ const GRADIENTS: [string, string][] = [
   ['#232526', '#414345'],
 ]
 
+const PATTERNS: { style: PatternStyle; label: string }[] = [
+  { style: 'waves', label: 'Soft waves' },
+  { style: 'blobs', label: 'Blobs' },
+  { style: 'radial', label: 'Glow' },
+  { style: 'grain', label: 'Paper' },
+]
+
+const randomSeed = () => Math.floor(Math.random() * 1e6)
+
 const linear = (a: string, b: string, angle = 0): Background => ({
   kind: 'linear',
   angle,
@@ -25,6 +38,17 @@ const linear = (a: string, b: string, angle = 0): Background => ({
     { offset: 1, color: b },
   ],
 })
+
+function PatternPreview({ style, colors, seed }: { style: PatternStyle; colors: string[]; seed: number }) {
+  const draw = useCallback(
+    (ctx: CanvasRenderingContext2D, w: number, h: number) => {
+      ctx.scale(w / 1620, h / 675)
+      drawPattern(ctx, { kind: 'pattern', style, colors, seed }, 1620, 675)
+    },
+    [style, colors, seed],
+  )
+  return <MiniCanvas width={96} height={40} draw={draw} className="pattern-cell__canvas" />
+}
 
 export function BackgroundPanel() {
   const { store, photos, hiddenPhotoIds } = useEditorContext()
@@ -93,6 +117,48 @@ export function BackgroundPanel() {
               }}
             />
           ))}
+        </>
+      )}
+
+      <h3>Abstract</h3>
+      <div className="pattern-grid">
+        {PATTERNS.map((p) => {
+          const colors = bg.kind === 'pattern' ? bg.colors : PATTERN_PALETTES[0]
+          const seed = bg.kind === 'pattern' ? bg.seed : 3
+          return (
+            <button
+              key={p.style}
+              className="pattern-cell"
+              data-testid={`bg-pattern-${p.style}`}
+              aria-label={p.label}
+              title={p.label}
+              aria-pressed={bg.kind === 'pattern' && bg.style === p.style}
+              onClick={() => set({ kind: 'pattern', style: p.style, colors, seed: bg.kind === 'pattern' ? bg.seed : randomSeed() })}
+            >
+              <PatternPreview style={p.style} colors={colors} seed={seed} />
+              <span>{p.label}</span>
+            </button>
+          )
+        })}
+      </div>
+      {bg.kind === 'pattern' && (
+        <>
+          <div className="swatches">
+            {PATTERN_PALETTES.map((pal, i) => (
+              <button
+                key={pal.join()}
+                className="swatch"
+                data-testid={`bg-palette-${i}`}
+                aria-label={`Palette ${i + 1}`}
+                aria-pressed={bg.colors.join() === pal.join()}
+                style={{ background: `linear-gradient(90deg, ${pal.join(', ')})` }}
+                onClick={() => set({ ...bg, colors: pal })}
+              />
+            ))}
+          </div>
+          <button className="btn btn--block" data-testid="bg-pattern-shuffle" onClick={() => set({ ...bg, seed: randomSeed() })}>
+            <Shuffle size={15} strokeWidth={1.75} /> Shuffle
+          </button>
         </>
       )}
 

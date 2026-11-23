@@ -1,12 +1,28 @@
 import { Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import type { StickerItem, StickerRef } from '../../model/types'
+import type { ShapeItem, StickerItem, StickerRef } from '../../model/types'
+import { drawShape } from '../../render/draw'
+import { MiniCanvas } from '../MiniCanvas'
 import { BUILTIN_STICKERS } from '../../stickers/builtin'
 import { EMOJI, EMOJI_CATEGORIES, searchEmoji } from '../../stickers/emoji'
 import { useEditorContext } from './editorContext'
 import { freeSpot, slideCenterNearView } from './placement'
 
 const STICKER_SIZE = 240
+
+const SHAPES: { shape: ShapeItem['shape']; label: string; fill: string; width: number; height: number }[] = [
+  { shape: 'torn-strip', label: 'Torn paper strip', fill: '#f4efe6', width: 900, height: 120 },
+  { shape: 'paper', label: 'Paper card', fill: '#f6f1e7', width: 600, height: 700 },
+  { shape: 'tape', label: 'Tape', fill: 'rgba(232,217,181,0.85)', width: 220, height: 64 },
+]
+
+const previewShape = (s: (typeof SHAPES)[number]) => (ctx: CanvasRenderingContext2D, w: number, h: number) => {
+  const k = Math.min((w - 8) / s.width, (h - 8) / s.height)
+  ctx.translate((w - s.width * k) / 2, (h - s.height * k) / 2)
+  ctx.scale(k, k)
+  drawShape(ctx, { id: s.shape, kind: 'shape', shape: s.shape, fill: s.fill, seed: 3, x: 0, y: 0, width: s.width, height: s.height, rotation: 0, opacity: 1, origin: 'user' })
+}
+const PREVIEWS = SHAPES.map(previewShape)
 
 export function ElementsPanel() {
   const { store, viewport } = useEditorContext()
@@ -35,6 +51,27 @@ export function ElementsPanel() {
     store.getState().select([item.id])
   }
 
+  const addShape = (s: (typeof SHAPES)[number]) => {
+    const c = slideCenterNearView(store, viewport)
+    const at = freeSpot(store, c.x - s.width / 2, c.y - s.height / 2)
+    const item: ShapeItem = {
+      id: crypto.randomUUID(),
+      kind: 'shape',
+      shape: s.shape,
+      fill: s.fill,
+      seed: Math.floor(Math.random() * 1e6),
+      x: at.x,
+      y: at.y,
+      width: s.width,
+      height: s.height,
+      rotation: 0,
+      opacity: 1,
+      origin: 'user',
+    }
+    store.getState().addItems([item])
+    store.getState().select([item.id])
+  }
+
   return (
     <aside className="panel" data-testid="elements-panel">
       <h2>Elements</h2>
@@ -47,6 +84,16 @@ export function ElementsPanel() {
         </button>
       </div>
       {tab === 'stickers' ? (
+        <>
+        <h3>Paper and tape</h3>
+        <div className="shape-row">
+          {SHAPES.map((s, i) => (
+            <button key={s.shape} className="sticker-cell" data-testid={`shape-${s.shape}`} title={s.label} aria-label={s.label} onClick={() => addShape(s)}>
+              <MiniCanvas width={56} height={56} draw={PREVIEWS[i]} />
+            </button>
+          ))}
+        </div>
+        <h3>Stickers</h3>
         <div className="sticker-grid">
           {BUILTIN_STICKERS.map((s) => (
             <button key={s.id} className="sticker-cell" data-testid={`sticker-${s.id}`} title={s.label} aria-label={s.label} onClick={() => add({ set: 'builtin', id: s.id })}>
@@ -54,6 +101,7 @@ export function ElementsPanel() {
             </button>
           ))}
         </div>
+        </>
       ) : (
         <>
           <label className="panel-search">

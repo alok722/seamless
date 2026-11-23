@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { Crop, FlipHorizontal2, Replace } from 'lucide-react'
+import { Crop, FlipHorizontal2, Replace, Shuffle } from 'lucide-react'
 import { canvasSize, FORMATS } from '../../model/formats'
-import type { PhotoItem, ProjectDoc, StickerItem } from '../../model/types'
+import type { FrameStyle, Mask, PhotoItem, ProjectDoc, ShapeItem, StickerItem } from '../../model/types'
+import { maskPath } from '../../render/masks'
+import { MiniCanvas } from '../MiniCanvas'
 import { useEditor, useEditorContext } from './editorContext'
 import { ColorField } from './fields/ColorField'
 import { FillEmptyButton } from './FillEmptyButton'
@@ -65,6 +67,33 @@ function NumField({
   )
 }
 
+const MASKS: { id: Mask['kind']; label: string; mask: Mask }[] = [
+  { id: 'rect', label: 'Rectangle', mask: { kind: 'rect' } },
+  { id: 'ellipse', label: 'Oval', mask: { kind: 'ellipse' } },
+  { id: 'arch', label: 'Arch', mask: { kind: 'arch' } },
+  { id: 'heart', label: 'Heart', mask: { kind: 'heart' } },
+  { id: 'blob', label: 'Blob', mask: { kind: 'blob', seed: 4 } },
+  { id: 'torn', label: 'Torn edges', mask: { kind: 'torn', seed: 2, edges: ['top', 'right', 'bottom', 'left'] } },
+]
+
+const MASK_PREVIEWS = MASKS.map(({ mask }) => (ctx: CanvasRenderingContext2D, w: number, h: number) => {
+  ctx.translate(4, 4)
+  ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--muted').trim() || '#55555f'
+  ctx.fill(maskPath(mask, w - 8, h - 8, mask.kind === 'rect' ? 4 : 0))
+})
+
+const FRAMES: { id: FrameStyle; label: string }[] = [
+  { id: 'none', label: 'None' },
+  { id: 'print', label: 'Print' },
+  { id: 'polaroid', label: 'Polaroid' },
+  { id: 'keyline', label: 'Keyline' },
+  { id: 'line', label: 'Line' },
+  { id: 'film', label: 'Film' },
+  { id: 'filmstrip', label: 'Filmstrip' },
+]
+
+const PHOTO_SHADOW = { color: 'rgba(0,0,0,0.28)', blur: 24, offsetY: 10 }
+
 function withPhoto(d: ProjectDoc, id: string, f: (it: PhotoItem) => void) {
   const it = d.items.find((i) => i.id === id)
   if (it?.kind === 'photo') f(it)
@@ -120,7 +149,40 @@ function ItemProps({ item }: { item: PhotoItem }) {
         <NumField label="H" testId="prop-h" value={item.height} onCommit={(height) => patch({ height: Math.max(1, height) })} />
         <NumField label="Rotate" testId="prop-rotation" value={item.rotation} onCommit={(rotation) => patch({ rotation })} />
       </div>
+      <h3>Shape</h3>
+      <div className="choice-grid">
+        {MASKS.map((m, i) => (
+          <button
+            key={m.id}
+            className="choice"
+            data-testid={`prop-mask-${m.id}`}
+            aria-label={m.label}
+            title={m.label}
+            aria-pressed={item.mask.kind === m.id}
+            onClick={() => s.updateItems([item.id], { mask: m.mask })}
+          >
+            <MiniCanvas width={30} height={30} draw={MASK_PREVIEWS[i]} />
+          </button>
+        ))}
+      </div>
       <h3>Frame</h3>
+      <div className="frame-grid" role="group" aria-label="Frame style">
+        {FRAMES.map((f) => (
+          <button key={f.id} className="chip" data-testid={`prop-frame-${f.id}`} aria-pressed={item.frame === f.id} onClick={() => s.updateItems([item.id], { frame: f.id })}>
+            {f.label}
+          </button>
+        ))}
+      </div>
+      <div className="toggle-stack">
+        <label className="toggle">
+          <input type="checkbox" data-testid="prop-shadow-photo" checked={!!item.shadow} onChange={(e) => s.updateItems([item.id], { shadow: e.target.checked ? PHOTO_SHADOW : null })} />
+          Shadow
+        </label>
+        <label className="toggle">
+          <input type="checkbox" data-testid="prop-bw" checked={item.filter === 'bw'} onChange={(e) => s.updateItems([item.id], { filter: e.target.checked ? 'bw' : 'none' })} />
+          Black and white
+        </label>
+      </div>
       <SliderField
         label="Corner radius"
         testId="prop-radius"
@@ -196,6 +258,53 @@ function StickerProps({ item }: { item: StickerItem }) {
   )
 }
 
+function ShapeProps({ item }: { item: ShapeItem }) {
+  const { store } = useEditorContext()
+  const s = store.getState()
+  const patch = (p: Partial<ShapeItem>) => s.updateItems([item.id], p)
+  const label = item.shape === 'torn-strip' ? 'Torn paper' : item.shape === 'paper' ? 'Paper card' : 'Tape'
+  return (
+    <>
+      <h2>{label}</h2>
+      <div className="field-grid">
+        <NumField label="X" testId="prop-x" value={item.x} onCommit={(x) => patch({ x })} />
+        <NumField label="Y" testId="prop-y" value={item.y} onCommit={(y) => patch({ y })} />
+        <NumField label="W" testId="prop-w" value={item.width} onCommit={(width) => patch({ width: Math.max(10, width) })} />
+        <NumField label="H" testId="prop-h" value={item.height} onCommit={(height) => patch({ height: Math.max(10, height) })} />
+        <NumField label="Rotate" testId="prop-rotation" value={item.rotation} onCommit={(rotation) => patch({ rotation })} />
+      </div>
+      <ColorField
+        label="Colour"
+        testId="prop-shape-fill"
+        value={item.fill}
+        mutate={(d, c) => {
+          const it = d.items.find((i) => i.id === item.id)
+          if (it?.kind === 'shape') it.fill = c
+        }}
+      />
+      {item.shape !== 'tape' && (
+        <button className="btn btn--block" data-testid="prop-shape-shuffle" onClick={() => patch({ seed: (item.seed * 7919 + 104729) % 1000003 })}>
+          <Shuffle size={15} strokeWidth={1.75} /> New edge
+        </button>
+      )}
+      <SliderField
+        label="Opacity"
+        testId="prop-opacity"
+        min={0}
+        max={100}
+        scale={100}
+        unit="%"
+        value={item.opacity}
+        mutate={(d, v) => {
+          const it = d.items.find((i) => i.id === item.id)
+          if (it) it.opacity = v
+        }}
+      />
+      <Arrange id={item.id} />
+    </>
+  )
+}
+
 function ProjectProps() {
   const doc = useEditor((s) => s.doc)
   const { width, height } = canvasSize(doc)
@@ -225,6 +334,8 @@ export function PropertiesPanel() {
     <aside className="panel panel--right">
       {selected?.kind === 'photo' ? (
         <ItemProps key={selected.id} item={selected} />
+      ) : selected?.kind === 'shape' ? (
+        <ShapeProps key={selected.id} item={selected} />
       ) : selected?.kind === 'sticker' ? (
         <StickerProps key={selected.id} item={selected} />
       ) : selected?.kind === 'text' ? (

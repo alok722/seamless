@@ -110,3 +110,12 @@ export function drawPattern(ctx: Ctx, bg: Pattern, w: number, h: number): void {
   else if (bg.style === 'radial') radial(ctx, bg, w, h)
   else grain(ctx, bg, w, h)
 }
+
+export const PATTERN_PALETTES: string[][] = [
+  ['#e8ecf4', '#efe6df', '#d9dfd6', '#c9ccd3'],
+  ['#f6efe6', '#f3c9b8', '#e7d6c4', '#d8b4a0'],
+  ['#eef3f1', '#c9e4de', '#dbe7f6', '#b8cfe0'],
+  ['#fbf1f3', '#f6c6d0', '#e8d7f1', '#f2e2c4'],
+  ['#1b1d24', '#2f3445', '#3d2f45', '#27393b'],
+  ['#f4f1e8', '#e3dccb', '#cfc6b2', '#b9ae97'],
+]
