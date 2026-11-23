@@ -84,6 +84,7 @@ export interface StickerItem extends BaseItem {
   kind: 'sticker'
   ref: StickerRef
   flipX: boolean
+  tint?: string
 }
 
 export type Item = PhotoItem | TextItem | StickerItem | ShapeItem

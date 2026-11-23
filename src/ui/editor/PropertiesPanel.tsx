@@ -3,6 +3,7 @@ import { Crop, FlipHorizontal2, Replace, Shuffle } from 'lucide-react'
 import { canvasSize, FORMATS } from '../../model/formats'
 import type { FrameStyle, Mask, PhotoItem, ProjectDoc, ShapeItem, StickerItem } from '../../model/types'
 import { maskPath } from '../../render/masks'
+import { canRecolor } from '../../stickers/builtin'
 import { MiniCanvas } from '../MiniCanvas'
 import { useEditor, useEditorContext } from './editorContext'
 import { ColorField } from './fields/ColorField'
@@ -240,6 +241,24 @@ function StickerProps({ item }: { item: StickerItem }) {
       <button className="btn btn--block" data-testid="prop-flip" aria-pressed={item.flipX} onClick={() => patch({ flipX: !item.flipX })}>
         <FlipHorizontal2 size={15} strokeWidth={1.75} /> Flip
       </button>
+      {canRecolor(item.ref) && (
+        <>
+          <ColorField
+            label="Colour"
+            testId="prop-sticker-tint"
+            value={item.tint ?? '#111114'}
+            mutate={(d, c) => {
+              const it = d.items.find((i) => i.id === item.id)
+              if (it?.kind === 'sticker') it.tint = c
+            }}
+          />
+          {item.tint && (
+            <button className="btn btn--block" data-testid="prop-sticker-tint-reset" onClick={() => patch({ tint: undefined })}>
+              Original colours
+            </button>
+          )}
+        </>
+      )}
       <SliderField
         label="Opacity"
         testId="prop-opacity"

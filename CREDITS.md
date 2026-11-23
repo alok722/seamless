@@ -2,6 +2,8 @@
 
 Third-party assets bundled with Seamless.
 
+The built-in sticker packs (`src/stickers/builtin/*.svg`) are original drawings made for this project and carry no third-party licence.
+
 | Asset | Licence | Source |
 |---|---|---|
 | Lucide icons (`lucide-react`) | ISC | https://lucide.dev |

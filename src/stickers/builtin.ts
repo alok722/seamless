@@ -4,15 +4,32 @@ const files = import.meta.glob('./builtin/*.svg', { eager: true, query: '?url', 
 
 const label = (id: string) => id.replace(/-/g, ' ').replace(/^./, (c) => c.toUpperCase())
 
-export const BUILTIN_STICKERS: { id: string; label: string; url: string }[] = Object.entries(files)
+export const STICKER_PACKS = ['travel', 'party', 'doodles', 'arrows', 'hearts', 'sparkles', 'frames', 'paper']
+
+const PACKS: Record<string, [id: string, recolor: boolean][]> = {
+  hearts: [['heart', true], ['heart-outline', true], ['heart-double', true], ['heart-scribble', true], ['hearts-trio', true], ['heart-sparkle', true], ['heart-arrow', false]],
+  sparkles: [['sparkle', true], ['sparkles', false], ['star', false], ['moon', false], ['twinkle', true], ['star-outline', true], ['shine', true], ['stars-trio', true]],
+  travel: [['sun', true], ['cloud', false], ['plane', false], ['camera', false], ['palm', false], ['wave', false], ['mountain', false], ['suitcase', false], ['compass', false], ['map-pin', true], ['ticket', false]],
+  party: [['cocktail', false], ['confetti', false], ['balloon', false], ['party-hat', false], ['music', true], ['cake', false], ['gift', false], ['champagne', false], ['streamer', true]],
+  arrows: [['arrow-right', true], ['arrow-curve', true], ['swipe-hint', false], ['arrow-down', true], ['arrow-loop', true], ['arrow-zigzag', true], ['arrow-double', true]],
+  paper: [['tape-beige', true], ['tape-pink', true], ['tape-white', true], ['tape-blue', true], ['sticky-note', false], ['paper-scrap', true], ['paper-label', true], ['lined-paper', false]],
+  doodles: [['scribble-circle', true], ['squiggle', true], ['underline', true], ['smiley', true], ['flower', true], ['swirl', true], ['crown', true]],
+  frames: [['film-frame', true], ['film-strip', true], ['polaroid-frame', false], ['slide-mount', false], ['frame-corners', true], ['viewfinder', true]],
+}
+
+const META = Object.entries(PACKS).flatMap(([pack, list]) => list.map(([id, recolor]) => ({ id, pack, recolor })))
+
+export const BUILTIN_STICKERS: { id: string; label: string; url: string; pack: string; recolor: boolean }[] = Object.entries(files)
   .map(([path, url]) => {
     const id = path.slice('./builtin/'.length, -'.svg'.length)
-    return { id, label: label(id), url }
+    const meta = META.find((m) => m.id === id)
+    return { id, label: label(id), url, pack: meta?.pack ?? '', recolor: meta?.recolor ?? false }
   })
-  .sort((a, b) => a.id.localeCompare(b.id))
+  .sort((a, b) => META.findIndex((m) => m.id === a.id) - META.findIndex((m) => m.id === b.id))
 
-const ORDER = ['heart', 'heart-outline', 'sparkle', 'sparkles', 'star', 'sun', 'moon', 'cloud', 'plane', 'camera', 'palm', 'wave', 'mountain', 'cocktail', 'confetti', 'balloon', 'party-hat', 'music', 'arrow-right', 'arrow-curve', 'swipe-hint', 'tape-beige', 'tape-pink', 'scribble-circle']
-BUILTIN_STICKERS.sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id))
+export function canRecolor(ref: StickerRef): boolean {
+  return ref.set === 'builtin' && !!BUILTIN_STICKERS.find((s) => s.id === ref.id)?.recolor
+}
 
 export function stickerUrl(ref: StickerRef): string {
   if (ref.set === 'emoji') return `/emoji/${ref.code}.svg`

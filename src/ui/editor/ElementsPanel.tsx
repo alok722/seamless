@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react'
 import type { ShapeItem, StickerItem, StickerRef } from '../../model/types'
 import { drawShape } from '../../render/draw'
 import { MiniCanvas } from '../MiniCanvas'
-import { BUILTIN_STICKERS } from '../../stickers/builtin'
+import { BUILTIN_STICKERS, STICKER_PACKS } from '../../stickers/builtin'
 import { EMOJI, EMOJI_CATEGORIES, searchEmoji } from '../../stickers/emoji'
 import { useEditorContext } from './editorContext'
 import { freeSpot, slideCenterNearView } from './placement'
@@ -39,6 +39,7 @@ export function ElementsPanel() {
   const { store, viewport } = useEditorContext()
   const [tab, setTab] = useState<'stickers' | 'emoji'>('stickers')
   const [query, setQuery] = useState('')
+  const [pack, setPack] = useState('all')
   const [category, setCategory] = useState(EMOJI_CATEGORIES[0])
   const shown = useMemo(() => (query.trim() ? searchEmoji(query) : EMOJI.filter((e) => e.c === category)), [query, category])
 
@@ -114,8 +115,15 @@ export function ElementsPanel() {
           ))}
         </div>
         <h3>Stickers</h3>
+        <div className="chips chips--tight" role="group" aria-label="Sticker packs">
+          {['all', ...STICKER_PACKS].map((p) => (
+            <button key={p} className="chip" data-testid={`sticker-pack-${p}`} aria-pressed={pack === p} onClick={() => setPack(p)}>
+              {p[0].toUpperCase() + p.slice(1)}
+            </button>
+          ))}
+        </div>
         <div className="sticker-grid">
-          {BUILTIN_STICKERS.map((s) => (
+          {BUILTIN_STICKERS.filter((s) => pack === 'all' || s.pack === pack).map((s) => (
             <button key={s.id} className="sticker-cell" data-testid={`sticker-${s.id}`} title={s.label} aria-label={s.label} onClick={() => add({ set: 'builtin', id: s.id })}>
               <img src={s.url} alt="" draggable={false} />
             </button>

@@ -35,3 +35,19 @@ test('arrow with a 12 px stroke exports', async ({ page }) => {
   expect(head[0]).toBeLessThan(80)
   expect(above[0]).toBeGreaterThan(200)
 })
+
+test('recoloured heart exports in its tint', async ({ page }) => {
+  await blank(page)
+  await page.getByTestId('sticker-pack-hearts').click()
+  await page.getByTestId('sticker-heart').click()
+  await expect.poll(async () => (await lastItem(page))?.kind).toBe('sticker')
+  await page.getByTestId('prop-sticker-tint').fill('#00a0ff')
+  await expect.poll(async () => (await lastItem(page)).tint).toBe('#00a0ff')
+  const s = await lastItem(page)
+  const [inside, outside] = await pngPixels(page, (await exportPng(page))[slideFile(s.x)], [
+    [slideX(s.x) + s.width / 2, s.y + s.height * 0.55],
+    [slideX(s.x) + 4, s.y + 4],
+  ])
+  expect(inside.slice(0, 3).every((v, i) => Math.abs(v - [0, 160, 255][i]) <= 3)).toBe(true)
+  expect(outside.slice(0, 3)).toEqual([255, 255, 255])
+})

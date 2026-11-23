@@ -4,6 +4,7 @@ import { frameInsets, hashString, maskPath, roughEdge, type Insets } from './mas
 import { drawPattern } from './patterns'
 import { layoutText, pillPadding } from '../text/layout'
 import { sizeOf, stickerKey, type Assets, type ImageSource } from './assets'
+import { canRecolor } from '../stickers/builtin'
 
 type Ctx = CanvasRenderingContext2D
 
@@ -191,10 +192,32 @@ export function drawText(ctx: Ctx, item: TextItem): void {
   lines.forEach((line, i) => ctx.fillText(line.text, x, ys[i]))
 }
 
-export function drawSticker(ctx: Ctx, item: StickerItem, img: ImageSource | undefined): void {
-  if (!img) return
-  const { width: iw, height: ih } = sizeOf(img)
+const tinted = new WeakMap<ImageSource, Map<string, HTMLCanvasElement>>()
+
+function tintedImage(img: ImageSource, tint: string): HTMLCanvasElement {
+  let byTint = tinted.get(img)
+  if (!byTint) tinted.set(img, (byTint = new Map()))
+  const hit = byTint.get(tint)
+  if (hit) return hit
+  const { width, height } = sizeOf(img)
+  const c = document.createElement('canvas')
+  c.width = width
+  c.height = height
+  const t = c.getContext('2d')!
+  t.drawImage(img, 0, 0)
+  t.globalCompositeOperation = 'source-in'
+  t.fillStyle = tint
+  t.fillRect(0, 0, width, height)
+  if (byTint.size >= 8) byTint.delete(byTint.keys().next().value!)
+  byTint.set(tint, c)
+  return c
+}
+
+export function drawSticker(ctx: Ctx, item: StickerItem, source: ImageSource | undefined): void {
+  if (!source) return
+  const { width: iw, height: ih } = sizeOf(source)
   if (iw <= 0 || ih <= 0) return
+  const img = item.tint && canRecolor(item.ref) ? tintedImage(source, item.tint) : source
   const k = Math.min(item.width / iw, item.height / ih)
   const w = iw * k
   const h = ih * k
