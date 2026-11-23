@@ -385,7 +385,7 @@ export function CanvasView() {
         onWheel={onWheel}
         onMouseDown={(e) => {
           const st = store.getState()
-          if (st.cropId && e.target.name() !== CROP_OVERLAY) st.setCropId(null)
+          if (st.cropId && e.target.name() !== CROP_OVERLAY && e.target.id() !== st.cropId) st.setCropId(null)
           if (e.target !== e.target.getStage() && e.target.name() !== 'canvas-bg') return
           if (!e.evt.shiftKey) st.select([])
           if (e.evt.button === 0 && !spaceHeld) startMarquee(e.evt.shiftKey)

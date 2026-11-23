@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { itemCenterOnScreen, newProjectWith, resetDb, state } from './helpers'
+import { itemCenterOnScreen, newProjectWith, resetDb, selectItem, state } from './helpers'
 
 const wide = ['tests/fixtures/gradient.jpg', 'tests/fixtures/red.jpg']
 
@@ -25,6 +25,14 @@ test('double-click enters crop, drag pans, Escape exits, undo restores', async (
   await expect.poll(async () => page.evaluate(() => (window as unknown as { __editor: { getState(): { cropId: string | null } } }).__editor.getState().cropId)).toBeNull()
   await page.keyboard.press('ControlOrMeta+z')
   await expect.poll(async () => (await photo(page, 0)).crop).toEqual(before)
+})
+
+test('double-click on an already selected photo enters crop', async ({ page }) => {
+  await newProjectWith(page, wide)
+  await selectItem(page, 0)
+  const c = await itemCenterOnScreen(page, 0)
+  await page.mouse.dblclick(c.x, c.y)
+  await expect.poll(async () => page.evaluate(() => (window as unknown as { __editor: { getState(): { cropId: string | null } } }).__editor.getState().cropId)).not.toBeNull()
 })
 
 test('drop panel photo on a frame replaces its photo', async ({ page }) => {
