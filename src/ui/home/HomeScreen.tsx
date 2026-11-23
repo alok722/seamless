@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ArchiveRestore, Search, ShieldCheck, X } from 'lucide-react'
+import { ArchiveRestore, ArrowRight, LayoutTemplate, Search, ShieldCheck, X } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Link, useLocation } from 'wouter'
 import { FORMATS } from '../../model/formats'
@@ -13,10 +13,14 @@ import { useNotices } from '../notices'
 import { usePersistence } from '../persistence'
 import { BACKUP_ACCEPT, importBackup, InvalidBackupError } from '../../storage/backup'
 import { listProjects, saveProject } from '../../storage/projectsRepo'
+import { IDEAS } from '../../templates/ideas'
 import { ThemeToggle } from '../ThemeToggle'
+import { CtaBand } from './CtaBand'
+import { Hero } from './Hero'
 import { NewCarousel } from './NewCarousel'
 import { ProductSections } from './ProductSections'
 import { ProjectCard } from './ProjectCard'
+import { TemplateMarquee } from './TemplateMarquee'
 import { createProjectFromFiles } from './createFromPhotos'
 
 const FORMAT_KEY = 'seamless:new-format'
@@ -125,18 +129,31 @@ export function HomeScreen() {
       <header className="topnav">
         <div className="topnav__inner">
           <Link href="/" className="brand" aria-label="Seamless home">
-            <BrandMark />
+            <BrandMark size={28} />
             <span className="brand__name">Seamless</span>
           </Link>
           <nav className="topnav__nav">
             <Link href="/templates" className="topnav__link">
-              Templates
+              <LayoutTemplate size={16} strokeWidth={2} aria-hidden="true" />
+              <span className="topnav__label">Templates</span>
+              <span className="topnav__count">{IDEAS.length}</span>
             </Link>
             <button className="topnav__link" data-testid="import-backup" data-tip="Open a .seamless backup file as a new project, from this or another device." data-tip-align="end" aria-description="Open a .seamless backup file as a new project, from this or another device." disabled={restoring} onClick={() => backupInput.current?.click()}>
-              <ArchiveRestore size={15} strokeWidth={2} aria-hidden="true" /> {restoring ? 'Importing…' : 'Import backup'}
+              <ArchiveRestore size={16} strokeWidth={2} aria-hidden="true" /> <span className="topnav__label">{restoring ? 'Importing…' : 'Import backup'}</span>
             </button>
             <input ref={backupInput} type="file" accept={BACKUP_ACCEPT} hidden data-testid="import-backup-input" onChange={(e) => void restore(e)} />
             <ThemeToggle />
+            <button
+              className="topnav__cta"
+              data-testid="start-creating"
+              onClick={() => {
+                const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches
+                document.querySelector('.compose')?.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'center' })
+                document.querySelector<HTMLElement>('[data-testid="new-with-photos"]')?.focus({ preventScroll: true })
+              }}
+            >
+              Start<span className="topnav__cta-more"> creating</span> <ArrowRight size={16} strokeWidth={2.4} aria-hidden="true" />
+            </button>
           </nav>
         </div>
       </header>
@@ -150,22 +167,16 @@ export function HomeScreen() {
             </button>
           </p>
         )}
-        <section className="hero" aria-labelledby="hero-title">
-          <h1 className="hero__title" id="hero-title">
-            Carousels that swipe like one photo.
-          </h1>
-          <p className="hero__sub">
-            Seamless lays your photo dump across Instagram slides so every swipe continues the picture. Free, private, and it runs right in your browser.
-          </p>
-        </section>
-        <NewCarousel
-          format={format}
-          onFormat={setFormat}
-          dragging={dragging}
-          dragCount={dragCount}
-          onFiles={(f) => void startWithFiles(f)}
-          onBlank={() => void startBlank()}
-        />
+        <Hero>
+          <NewCarousel
+            format={format}
+            onFormat={setFormat}
+            dragging={dragging}
+            dragCount={dragCount}
+            onFiles={(f) => void startWithFiles(f)}
+            onBlank={() => void startBlank()}
+          />
+        </Hero>
 
         {projects && projects.length > 0 && (
           <section className="recent" aria-labelledby="recent-title">
@@ -197,7 +208,9 @@ export function HomeScreen() {
           </section>
         )}
 
+        <TemplateMarquee />
         <ProductSections />
+        <CtaBand />
       </main>
 
       <footer className="home__foot">

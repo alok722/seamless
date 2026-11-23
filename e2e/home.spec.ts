@@ -154,6 +154,7 @@ test('dragging something that is not a file does not arm the drop zone', async (
 test('home explains the product with a live showcase, features and steps', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  await page.getByTestId('showcase').scrollIntoViewIfNeeded()
   await expect(page.getByTestId('showcase')).toHaveAttribute('data-ready', 'true')
   const canvas = page.getByTestId('showcase').locator('canvas')
   const colors = await canvas.evaluate((c: HTMLCanvasElement) => {
@@ -237,4 +238,36 @@ test('backup and import explain themselves on hover', async ({ page }) => {
     return null
   })
   expect(clipped).toBeNull()
+})
+
+const inViewport = async (page: import('@playwright/test').Page, testId: string) => {
+  const box = (await page.getByTestId(testId).boundingBox())!
+  const vp = page.viewportSize()!
+  return box.y >= 0 && box.y + box.height <= vp.height && box.x >= 0 && box.x + box.width <= vp.width
+}
+
+test('credits dialog opens inside the viewport from the footer', async ({ page }) => {
+  await page.goto('/')
+  await page.getByTestId('home-credits').scrollIntoViewIfNeeded()
+  await page.getByTestId('home-credits').click()
+  await expect(page.getByTestId('credits-close')).toBeVisible()
+  expect(await inViewport(page, 'credits-close')).toBe(true)
+})
+
+test('delete confirm opens inside the viewport', async ({ page }) => {
+  await page.getByTestId('new-blank').click()
+  await expect(page).toHaveURL(/\/p\//)
+  await page.goto('/')
+  await page.getByTestId('card-delete').first().click()
+  await expect(page.getByTestId('confirm-delete')).toBeVisible()
+  expect(await inViewport(page, 'confirm-delete')).toBe(true)
+})
+
+test('the closing band opens the photo picker', async ({ page }) => {
+  await page.goto('/')
+  await page.getByTestId('cta-photos').scrollIntoViewIfNeeded()
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByTestId('cta-photos').click()
+  await (await chooser).setFiles(['tests/fixtures/red.jpg'])
+  await expect(page).toHaveURL(/\/p\//)
 })

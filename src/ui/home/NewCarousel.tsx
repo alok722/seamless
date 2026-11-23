@@ -6,6 +6,7 @@ import { FORMATS, SLIDE_WIDTH } from '../../model/formats'
 import type { Format } from '../../model/types'
 import { BlobImage } from '../BlobImage'
 import { useImportProgress } from '../importProgress'
+import { StartHere } from './HeroArt'
 
 const FORMAT_ORDER: { key: Format; ratio: string }[] = [
   { key: 'portrait', ratio: '4:5' },
@@ -57,10 +58,13 @@ function Strip({ format, thumbs }: { format: Format; thumbs: Blob[] }) {
     <div className="strip-wrap">
       <div className="strip" style={{ width: `min(100%, ${width}px)`, aspectRatio: `${PREVIEW_SLIDES * SLIDE_WIDTH} / ${h}` }}>
         {thumbs.length === 0 && (
-        <svg className="strip__art" viewBox="0 0 400 100" preserveAspectRatio="none" aria-hidden="true">
-          <path d="M0 74 C40 56 70 50 104 62 S170 82 214 60 S292 30 336 52 S384 70 400 64 V100 H0Z" className="strip__far" />
-          <path d="M0 86 C52 72 92 78 140 84 S228 70 270 80 S350 92 400 82 V100 H0Z" className="strip__near" />
-        </svg>
+          <>
+            <span className="strip__sun" aria-hidden="true" />
+            <svg className="strip__art" viewBox="0 0 400 100" preserveAspectRatio="none" aria-hidden="true">
+              <path d="M0 74 C40 56 70 50 104 62 S170 82 214 60 S292 30 336 52 S384 70 400 64 V100 H0Z" className="strip__far" />
+              <path d="M0 86 C52 72 92 78 140 84 S228 70 270 80 S350 92 400 82 V100 H0Z" className="strip__near" />
+            </svg>
+          </>
         )}
         {thumbs.length > 0 && (
           <div className="strip__photos">
@@ -134,9 +138,12 @@ export function NewCarousel({
           </div>
         ) : (
           <div className="dropzone__idle">
-            <button className="btn btn--primary btn--lg" data-testid="new-with-photos" onClick={() => input.current?.click()}>
-              <Upload size={16} strokeWidth={2} /> Choose photos
-            </button>
+            <span className="compose__cta">
+              <StartHere />
+              <button className="btn btn--primary btn--lg" data-testid="new-with-photos" onClick={() => input.current?.click()}>
+                <Upload size={18} strokeWidth={2.4} /> Choose photos
+              </button>
+            </span>
             <span className="dropzone__hint">or drop them anywhere on this page · JPG, PNG, WebP, HEIC</span>
           </div>
         )}

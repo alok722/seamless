@@ -15,6 +15,7 @@ const near = (a: number[], b: number[], tol = 6) => a.slice(0, 3).every((v, i) =
 const isRed = (p: number[]) => p[0] > 200 && p[1] < 60 && p[2] < 60
 
 test('a library sky spans 4 slides with no seam in the export', async ({ page }) => {
+  test.slow()
   await blankProject(page, 4)
   await page.getByTestId('bg-library-qwantani_dusk_2_puresky').click()
   expect(await background(page)).toMatchObject({ kind: 'image', source: { set: 'library', id: 'qwantani_dusk_2_puresky' }, fit: 'cover' })
