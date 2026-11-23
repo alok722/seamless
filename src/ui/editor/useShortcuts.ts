@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import type { EditorStore } from '../../store/editorStore'
+import { copy, cut, paste, selectAll, toggleLock } from './commands'
 import { contentBounds } from './editorContext'
 import type { ViewportStore } from './viewportStore'
 
@@ -47,6 +48,25 @@ export function useShortcuts(store: EditorStore, viewport: ViewportStore, enable
       } else if (mod && key === 'd') {
         e.preventDefault()
         s.duplicateSelected()
+      } else if (mod && key === 'c') {
+        e.preventDefault()
+        copy(store)
+      } else if (mod && key === 'x') {
+        e.preventDefault()
+        cut(store)
+      } else if (mod && key === 'v') {
+        e.preventDefault()
+        paste(store)
+      } else if (mod && key === 'g') {
+        e.preventDefault()
+        if (e.shiftKey) s.ungroup()
+        else s.group()
+      } else if (mod && key === 'l') {
+        e.preventDefault()
+        toggleLock(store)
+      } else if (mod && key === 'a') {
+        e.preventDefault()
+        selectAll(store)
       } else if (mod && key === '0') {
         e.preventDefault()
         viewport.getState().fit(contentBounds(s.doc))

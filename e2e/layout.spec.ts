@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { itemCenterOnScreen, newProjectWith, resetDb, state } from './helpers'
+import { dragItem, itemCenterOnScreen, newProjectWith, resetDb, selectItem, state } from './helpers'
 
 test.beforeEach(async ({ page }) => {
   await resetDb(page)
@@ -55,4 +55,80 @@ test('holding Alt disables snapping', async ({ page }) => {
   const r = await dragRightEdgeNearCut(page, true)
   expect(Math.abs(r.right - 1080)).toBeGreaterThan(1)
   expect(r.guides).toBe(0)
+})
+
+const three = ['tests/fixtures/red.jpg', 'tests/fixtures/gradient.jpg', 'tests/fixtures/split.png']
+
+async function marqueeAll(page: Page) {
+  const box = (await page.getByTestId('stage').boundingBox())!
+  await page.mouse.move(box.x + 4, box.y + 4)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 4 })
+  await page.mouse.move(box.x + box.width - 4, box.y + box.height - 4, { steps: 4 })
+  await page.mouse.up()
+}
+
+test('marquee selects three items, group then drag moves all in one undo step', async ({ page }) => {
+  await newProjectWith(page, three)
+  await expect.poll(async () => (await state(page)).doc.items.length).toBe(3)
+  await page.keyboard.press('ControlOrMeta+0')
+  await marqueeAll(page)
+  await expect.poll(async () => (await state(page)).selectedIds.length).toBe(3)
+  await page.keyboard.press('ControlOrMeta+g')
+  await expect.poll(async () => new Set((await state(page)).doc.items.map((i) => (i as { groupId?: string }).groupId)).size).toBe(1)
+  expect((await state(page)).doc.items[0]).toHaveProperty('groupId')
+  await page.keyboard.press('Escape')
+  const before = (await state(page)).doc.items.map((i) => [i.id, i.x, i.y] as const)
+  await dragItem(page, 0, { dx: 90, dy: 30 })
+  await expect.poll(async () => (await state(page)).doc.items.find((i) => i.id === before[0][0])!.x).not.toBe(before[0][1])
+  const after = (await state(page)).doc.items
+  const dxs = before.map(([id, x]) => after.find((i) => i.id === id)!.x - x)
+  expect(dxs.every((d) => Math.abs(d - dxs[0]) < 1e-6 && d > 0)).toBe(true)
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect.poll(async () => (await state(page)).doc.items.map((i) => [i.id, i.x, i.y])).toEqual(expect.arrayContaining(before.map((b) => [...b])))
+})
+
+test('shift-click adds to the selection', async ({ page }) => {
+  await newProjectWith(page, three)
+  await selectItem(page, 0)
+  const c = await itemCenterOnScreen(page, 1)
+  await page.keyboard.down('Shift')
+  await page.mouse.click(c.x, c.y)
+  await page.keyboard.up('Shift')
+  await expect.poll(async () => (await state(page)).selectedIds.length).toBe(2)
+})
+
+test('copy and paste lands offset by 40 px', async ({ page }) => {
+  await newProjectWith(page, ['tests/fixtures/red.jpg'])
+  await selectItem(page, 0)
+  await page.keyboard.press('ControlOrMeta+c')
+  await page.keyboard.press('ControlOrMeta+v')
+  await expect.poll(async () => (await state(page)).doc.items.length).toBe(2)
+  const [a, b] = (await state(page)).doc.items
+  expect([b.x - a.x, b.y - a.y]).toEqual([40, 40])
+  expect(b.photoId).toBe(a.photoId)
+  expect((await state(page)).selectedIds).toEqual([b.id])
+})
+
+test('the context menu deletes an item', async ({ page }) => {
+  await newProjectWith(page, three)
+  const c = await itemCenterOnScreen(page, 1)
+  await page.mouse.click(c.x, c.y, { button: 'right' })
+  await expect(page.getByRole('menu')).toBeVisible()
+  await page.getByTestId('ctx-delete').click()
+  await expect.poll(async () => (await state(page)).doc.items.length).toBe(2)
+  await expect(page.getByRole('menu')).toHaveCount(0)
+})
+
+test('Cmd+A selects all and Cmd+L locks so drag does not move', async ({ page }) => {
+  await newProjectWith(page, three)
+  await page.locator('canvas').first().click({ position: { x: 3, y: 3 } })
+  await page.keyboard.press('ControlOrMeta+a')
+  await expect.poll(async () => (await state(page)).selectedIds.length).toBe(3)
+  await page.keyboard.press('ControlOrMeta+l')
+  await expect.poll(async () => (await state(page)).doc.items.every((i) => (i as { locked?: boolean }).locked)).toBe(true)
+  const x = (await state(page)).doc.items[0].x
+  await dragItem(page, 0, { dx: 80, dy: 0 })
+  await page.waitForTimeout(200)
+  expect((await state(page)).doc.items[0].x).toBe(x)
 })

@@ -1,5 +1,6 @@
 import type Konva from 'konva'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useShallow } from 'zustand/react/shallow'
 import { Layer, Rect, Stage, Transformer } from 'react-konva'
 import { canvasSize, FORMATS } from '../../model/formats'
@@ -22,6 +23,7 @@ import { measureTextHeight } from '../../text/layout'
 import { CROP_OVERLAY, CropOverlay } from './CropOverlay'
 import { SlideGuides } from './SlideGuides'
 import { SnapGuides } from './SnapGuides'
+import { ContextMenu } from './ContextMenu'
 import { useThemeColors } from '../useThemeColors'
 
 function useSpaceHeld() {
@@ -94,12 +96,17 @@ export function CanvasView() {
   const altHeld = useAltHeld()
   const drag = useRef<DragState | null>(null)
   const [guides, setGuides] = useState<Guide[]>([])
+  const [marquee, setMarquee] = useState<Bounds | null>(null)
+  const [menu, setMenu] = useState<{ x: number; y: number; at: { x: number; y: number } } | null>(null)
+  const closeMenu = useCallback(() => setMenu(null), [])
   const [editingId, setEditingId] = useState<string | null>(null)
   const editingItem = editingId ? doc.items.find((i) => i.id === editingId && i.kind === 'text') : undefined
   const editing = editingItem ? editingId : null
   const selectedKinds = new Set(selectedIds.map((id) => doc.items.find((i) => i.id === id)?.kind))
   const anchors = selectedKinds.size !== 1 ? ALL_ANCHORS : selectedKinds.has('text') ? TEXT_ANCHORS : selectedKinds.has('sticker') ? CORNER_ANCHORS : ALL_ANCHORS
   const { width, height } = canvasSize(doc)
+  const selectedItems = doc.items.filter((i) => selectedIds.includes(i.id))
+  const lockedOnly = selectedItems.length > 0 && selectedItems.every((i) => i.locked)
   const cropItem = cropId ? doc.items.find((i) => i.id === cropId) : undefined
   const cropImageNode = cropItem?.kind === 'photo' && cropItem.photoId ? images.get(cropItem.photoId) : undefined
   const bg = doc.background
@@ -155,8 +162,10 @@ export function CanvasView() {
     }
     const showGuides = (next: Guide[]) => setGuides((cur) => (JSON.stringify(cur) === JSON.stringify(next) ? cur : next))
     return {
-      onSelect: (id) => {
-        if (!store.getState().selectedIds.includes(id)) store.getState().select([id])
+      onSelect: (id, additive) => {
+        const st = store.getState()
+        if (additive) st.selectToggle(id)
+        else if (!st.selectedIds.includes(id)) st.select([id])
       },
       onDoubleClick: (id) => {
         const it = store.getState().doc.items.find((i) => i.id === id)
@@ -244,6 +253,38 @@ export function CanvasView() {
       },
     }
   }, [store, pickPhotoFor, altHeld])
+
+  const startMarquee = (additive: boolean) => {
+    const stage = stageRef.current
+    const from = stage?.getRelativePointerPosition()
+    if (!stage || !from) return
+    let moved = false
+    const pointer = (e: MouseEvent) => {
+      stage.setPointersPositions(e)
+      return stage.getRelativePointerPosition()
+    }
+    const rect = (p: { x: number; y: number }): Bounds => ({
+      minX: Math.min(from.x, p.x),
+      minY: Math.min(from.y, p.y),
+      maxX: Math.max(from.x, p.x),
+      maxY: Math.max(from.y, p.y),
+    })
+    const move = (e: MouseEvent) => {
+      const p = pointer(e)
+      if (!p || (!moved && Math.hypot(p.x - from.x, p.y - from.y) * stage.scaleX() < 3)) return
+      moved = true
+      setMarquee(rect(p))
+    }
+    const up = (e: MouseEvent) => {
+      window.removeEventListener('mousemove', move)
+      window.removeEventListener('mouseup', up)
+      setMarquee(null)
+      const p = pointer(e)
+      if (moved && p) store.getState().selectInRect(rect(p), additive)
+    }
+    window.addEventListener('mousemove', move)
+    window.addEventListener('mouseup', up)
+  }
 
   const onTransformEnd = () => {
     const st = store.getState()
@@ -343,8 +384,18 @@ export function CanvasView() {
         }}
         onWheel={onWheel}
         onMouseDown={(e) => {
-          if (store.getState().cropId && e.target.name() !== CROP_OVERLAY) store.getState().setCropId(null)
-          if (e.target === e.target.getStage() || e.target.name() === 'canvas-bg') store.getState().select([])
+          const st = store.getState()
+          if (st.cropId && e.target.name() !== CROP_OVERLAY) st.setCropId(null)
+          if (e.target !== e.target.getStage() && e.target.name() !== 'canvas-bg') return
+          if (!e.evt.shiftKey) st.select([])
+          if (e.evt.button === 0 && !spaceHeld) startMarquee(e.evt.shiftKey)
+        }}
+        onContextMenu={(e) => {
+          e.evt.preventDefault()
+          const st = store.getState()
+          if (e.target.name() === 'item' && !st.selectedIds.includes(e.target.id())) st.select([e.target.id()])
+          const at = stageRef.current?.getRelativePointerPosition() ?? { x: width / 2, y: height / 2 }
+          setMenu({ x: e.evt.clientX, y: e.evt.clientY, at })
         }}
       >
         <Layer>
@@ -386,6 +437,20 @@ export function CanvasView() {
         <Layer listening={false}>
           <SlideGuides width={width} height={height} slides={doc.slides} scale={vp.scale} />
           <SnapGuides guides={guides} width={width} height={height} scale={vp.scale} />
+          {marquee && (
+            <>
+              <Rect x={marquee.minX} y={marquee.minY} width={marquee.maxX - marquee.minX} height={marquee.maxY - marquee.minY} fill={colors.accent} opacity={0.08} />
+              <Rect
+                name="marquee"
+                x={marquee.minX}
+                y={marquee.minY}
+                width={marquee.maxX - marquee.minX}
+                height={marquee.maxY - marquee.minY}
+                stroke={colors.accent}
+                strokeWidth={1 / vp.scale}
+              />
+            </>
+          )}
         </Layer>
         <Layer>
           {cropItem?.kind === 'photo' && cropImageNode && (
@@ -400,12 +465,15 @@ export function CanvasView() {
             borderStroke={colors.accent}
             anchorStroke={colors.accent}
             enabledAnchors={anchors}
+            resizeEnabled={!lockedOnly}
+            rotateEnabled={!lockedOnly}
             onTransformStart={() => store.getState().beginGesture()}
             onTransformEnd={onTransformEnd}
             boundBoxFunc={(oldBox, box) => (Math.abs(box.width) < 10 || Math.abs(box.height) < 10 ? oldBox : box)}
           />
         </Layer>
       </Stage>
+      {menu && createPortal(<ContextMenu x={menu.x} y={menu.y} at={menu.at} onClose={closeMenu} />, document.body)}
       {editingItem?.kind === 'text' && (
         <TextEditOverlay key={editingItem.id} item={editingItem} view={vp} onDone={() => setEditingId(null)} />
       )}
