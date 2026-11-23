@@ -44,3 +44,23 @@ describe('themes', () => {
     for (const theme of THEMES) expect(applyTheme(t.layout, theme, p)).toEqual(applyTheme(t.layout, theme, p))
   })
 })
+
+describe('frame themes on overlapping curves', () => {
+  it('leave path masked slots unframed', () => {
+    const plain = listTemplates(10, 4, 'portrait').find((t) => t.family === 'curves' && !t.theme)!
+    for (const id of ['polaroid', 'film', 'scrapbook', 'editorial']) {
+      const themed = applyTheme(plain.layout, themeById(id)!, p)
+      const curved = themed.slots.filter((s) => s.style?.mask?.kind === 'path')
+      expect(curved.length, id).toBeGreaterThan(0)
+      expect(curved.every((s) => (s.style?.frame ?? 'none') === 'none'), id).toBe(true)
+    }
+  })
+})
+
+describe('black and white theme', () => {
+  it('greys full bleed backdrops too', () => {
+    const plain = listTemplates(10, 4, 'portrait').find((t) => t.family === 'insetPrints' && !t.theme)!
+    const themed = applyTheme(plain.layout, themeById('bw')!, p)
+    expect(themed.slots.every((s) => s.style?.filter === 'bw')).toBe(true)
+  })
+})

@@ -337,3 +337,14 @@ test('without a measure function the stored height is kept', () => {
   s.getState().addText(textItem({ id: 't', height: 77 }))
   expect(s.getState().doc.items[0].height).toBe(77)
 })
+
+test('crop on a framed photo pans the visible photo at cursor speed', () => {
+  const s = createEditorStore({ ...createProject(), items: [item({ id: 'f', photoId: 'p', width: 300, height: 400, frame: 'polaroid' })] })
+  s.getState().setCropId('f')
+  s.getState().cropBy({ width: 400, height: 300 }, 30, 0)
+  const ins = { l: 0.055 * 300, r: 0.055 * 300, t: 0.055 * 300, b: Math.min(0.2 * 300, 0.3 * 400) }
+  const ih = 400 - ins.t - ins.b
+  const sh = 300
+  const k = sh / ih
+  expect((s.getState().doc.items[0] as { crop: { focusX: number } }).crop.focusX).toBeCloseTo(0.5 - (30 * k) / 400, 5)
+})

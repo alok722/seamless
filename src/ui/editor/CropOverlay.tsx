@@ -3,6 +3,7 @@ import { useRef } from 'react'
 import { Group, Rect, Shape } from 'react-konva'
 import { coverSourceRect } from '../../model/geometry'
 import type { PhotoItem } from '../../model/types'
+import { photoBox } from '../../render/masks'
 import type { EditorStore } from '../../store/editorStore'
 
 export const CROP_OVERLAY = 'crop-overlay'
@@ -22,8 +23,9 @@ export function CropOverlay({
 }) {
   const last = useRef<{ x: number; y: number } | null>(null)
   const { width: w, height: h } = item
-  const r = coverSourceRect(image, item, item.crop)
-  const k = w / r.sw
+  const box = photoBox(item)
+  const r = coverSourceRect(image, box, item.crop)
+  const k = box.width / r.sw
   const rad = (-item.rotation * Math.PI) / 180
 
   const onDown = (e: Konva.KonvaEventObject<MouseEvent>) => {
@@ -51,14 +53,14 @@ export function CropOverlay({
         listening={false}
         sceneFunc={(context) => {
           const ctx = context._context
-          const ix = -r.sx * k
-          const iy = -r.sy * k
+          const ix = box.x - r.sx * k
+          const iy = box.y - r.sy * k
           const iw = image.width * k
           const ih = image.height * k
           ctx.save()
           ctx.beginPath()
           ctx.rect(ix, iy, iw, ih)
-          ctx.rect(0, 0, w, h)
+          ctx.rect(box.x, box.y, box.width, box.height)
           ctx.clip('evenodd')
           ctx.globalAlpha = 0.35
           ctx.drawImage(image, ix, iy, iw, ih)
@@ -67,8 +69,10 @@ export function CropOverlay({
       />
       <Rect
         name={CROP_OVERLAY}
-        width={w}
-        height={h}
+        x={box.x}
+        y={box.y}
+        width={box.width}
+        height={box.height}
         fill="transparent"
         stroke={accent}
         strokeWidth={2 / scale}

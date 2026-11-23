@@ -103,6 +103,10 @@ export function drawPhoto(ctx: Ctx, item: PhotoItem, img: ImageSource | undefine
     ctx.shadowColor = item.shadow.color
     ctx.shadowBlur = item.shadow.blur * k
     ctx.shadowOffsetY = item.shadow.offsetY * k
+    const outside = new Path2D()
+    outside.rect(-w * 4, -h * 4, w * 9, h * 9)
+    outside.addPath(outer)
+    ctx.clip(outside, 'evenodd')
     ctx.fillStyle = framed ? paper : '#000000'
     ctx.fill(outer)
     ctx.restore()

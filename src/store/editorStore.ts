@@ -4,6 +4,7 @@ import { canvasSize } from '../model/formats'
 import { isParked, panCrop, readingOrder, zoomCrop } from '../model/geometry'
 import { resizeProject } from '../model/project'
 import type { Background, Format, Item, PhotoItem, ProjectDoc, ShapeItem, StickerItem, TextItem, TextStyle } from '../model/types'
+import { photoBox } from '../render/masks'
 import { applyTemplate } from '../templates/apply'
 import type { TemplateOption } from '../templates/types'
 import { History } from './history'
@@ -133,7 +134,7 @@ export function createEditorStore(initial: ProjectDoc, options: EditorOptions = 
         if (!id) return
         get().updateGesture((d) => {
           const it = d.items.find((i) => i.id === id)
-          if (it?.kind === 'photo') it.crop = panCrop(img, it, it.crop, dx, dy)
+          if (it?.kind === 'photo') it.crop = panCrop(img, photoBox(it), it.crop, dx, dy)
         })
       },
 
@@ -142,7 +143,7 @@ export function createEditorStore(initial: ProjectDoc, options: EditorOptions = 
         if (!id) return
         get().updateGesture((d) => {
           const it = d.items.find((i) => i.id === id)
-          if (it?.kind === 'photo') it.crop = zoomCrop(img, it, it.crop, factor)
+          if (it?.kind === 'photo') it.crop = zoomCrop(img, photoBox(it), it.crop, factor)
         })
       },
 

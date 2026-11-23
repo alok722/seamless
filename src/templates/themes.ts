@@ -104,8 +104,10 @@ export function applyTheme(layout: TemplateLayout, theme: Theme, p: GenParams): 
     ...layout,
     background: theme.background(p),
     slots: layout.slots.map((s, i) => {
-      if (isBackdrop(s, W, H)) return s
-      const slot = theme.slot.mask?.kind === 'torn' ? { ...theme.slot, mask: { ...theme.slot.mask, seed: theme.slot.mask.seed + i * 7 } } : theme.slot
+      if (isBackdrop(s, W, H)) return theme.slot.filter ? { ...s, style: { filter: theme.slot.filter, ...s.style } as SlotRect['style'] } : s
+      const torn = theme.slot.mask?.kind === 'torn' ? { ...theme.slot, mask: { ...theme.slot.mask, seed: theme.slot.mask.seed + i * 7 } } : theme.slot
+      const { frame: _frame, borderColor: _paper, ...unframed } = torn
+      const slot = s.style?.mask?.kind === 'path' ? unframed : torn
       return { ...s, style: { ...slot, ...s.style } as SlotRect['style'] }
     }),
     decorations: [...layout.decorations.filter((d) => d.kind !== 'text'), ...(theme.decorate?.(layout, p) ?? [])],

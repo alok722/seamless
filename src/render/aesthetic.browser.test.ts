@@ -166,3 +166,10 @@ test('torn strip shape across a cut lines up', () => {
   drawItem(ctx, { ...strip, x: 50, y: 120, rotation: 0 }, assetsOf())
   expect(px(c, 500, 200).slice(0, 3)).toEqual([244, 239, 230])
 })
+
+test('a shadow never darkens a half transparent photo', () => {
+  const { c, ctx } = surface(300, 300, '#ffffff')
+  drawItem(ctx, item({ photoId: 'r', x: 60, y: 60, width: 160, height: 160, opacity: 0.5, shadow: { color: 'rgba(0,0,0,0.6)', blur: 20, offsetY: 16 } }), assetsOf(new Map([['r', solid('#ffffff')]])))
+  expect(px(c, 140, 140)[0]).toBeGreaterThanOrEqual(253)
+  expect(px(c, 140, 232)[0]).toBeLessThan(250)
+})

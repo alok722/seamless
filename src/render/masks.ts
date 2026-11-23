@@ -107,6 +107,11 @@ export interface Insets {
   b: number
 }
 
+export function photoBox(item: { frame: FrameStyle; width: number; height: number }): { x: number; y: number; width: number; height: number } {
+  const ins = frameInsets(item.frame, item.width, item.height)
+  return { x: ins.l, y: ins.t, width: Math.max(1, item.width - ins.l - ins.r), height: Math.max(1, item.height - ins.t - ins.b) }
+}
+
 export function frameInsets(frame: FrameStyle, w: number, h: number): Insets {
   const m = Math.min(w, h)
   switch (frame) {
