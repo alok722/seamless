@@ -83,7 +83,7 @@ Follow-up list (planned after v1, not in v1):
 | Skipped for v1 | Video, brand kit, text-behind-subject (first follow-up) |
 | Delivery | Build incrementally: build a slice, verify it in the browser, then pause for the owner's feedback |
 | Hosting | Local, fixed localhost port, installable from Chrome |
-| Git | Local only, feature branch per milestone |
+| Git | Local only, commit on main after a reviewer-agent pass per task |
 | Test images | Builder may download free sample images (for example from Unsplash or Picsum) for testing |
 
 ## 7. Product description
@@ -95,6 +95,15 @@ Follow-up list (planned after v1, not in v1):
   - **Start with photos** (primary). Opens a drop zone or file picker.
   - **Start from template**. Opens the template browser.
 - Dropping photos anywhere on the home screen starts the photos-first flow.
+
+Visual design (owner's request on 2026-11-23: "take design inspiration from https://addwhiteborder.com/carousel"):
+- Calm, monochrome, lots of white space. System font stack. Near-white page, near-black text, 1px light grey borders, 16px card corners, pill-shaped buttons, thin line icons.
+- Slim top bar: app mark and name on the left; theme toggle (light/dark/system) on the right.
+- Centred hero drop card: a stacked-photos illustration, "Create your carousel", "Drag & drop photos here", a pill "Browse photos" button, the accepted formats in small grey text, and quieter links for "Start from a template" and "Blank project".
+- Below it, "Your projects" as a grid of bordered cards with the slide-strip thumbnail.
+- With no projects yet, three tiles replace the grid (drop photos, pick a template, export ZIP), styled like the reference's feature cards: a soft tinted icon tile, a bold title, one muted sentence.
+- Dark mode follows the system by default.
+- The editor uses the same tokens (colours, radii, buttons, icons) so the app looks like one product.
 
 ### 7.2 Editor layout (Layout A)
 
@@ -280,15 +289,22 @@ Template data format: build on the format decoded from SCRL's own template tool 
 
 ## 9. Delivery: build, verify, extend
 
-Each milestone ends in a working app the owner can open and use, verified in the browser before the next starts. Proposed order (the builder may adjust):
+Each milestone ends in a working app the owner can open and use, verified in the browser before the next starts.
 
-1. **Core loop:** home screen, new project (format and slide count), canvas with slide cuts, import photos (including HEIC and EXIF orientation), place/move/resize/rotate, layer order, undo/redo, autosave, Export ZIP. End-to-end: make a carousel and export it.
-2. **Slots and layout tools:** photo-in-slot pan/zoom/crop, swap, corner radius, border, shape masks, snapping and guides, multi-select, align/distribute, group, Layers panel.
-3. **Templates:** template format, generator with the layout families, template browser with filters, photos-first auto-fill and reflow, template-first flow. First 100+ templates.
-4. **Text:** text tool, bundled font library, custom fonts, styling, presets.
-5. **Stickers and background:** emoji picker, sticker packs, shapes, uploads, background color/gradient/image.
-6. **Photo adjustments and preview:** adjustments, filter presets, phone-frame preview.
-7. **Template depth and polish:** grow to hundreds of templates, SCRL-style recreations, save-as-template, project backup export/import.
+Order, revised with the owner on 2026-11-23 after trying milestone 1 ("it seems very minimal"). The owner approved putting the features that make a postable dump first:
+
+1. **Core loop** (done): home screen, new project, canvas with slide cuts, import photos (HEIC, EXIF orientation), place/move/resize/rotate, layer order, undo/redo, autosave, Export ZIP.
+2. **Postable dump:**
+   - landing page redesign (§7.1 visual design)
+   - template system with the §8 generated families (first 30+ visibly distinct layouts per photo count), template browser, photos-first auto-fill and reflow, template-first flow
+   - crop inside a frame (pan/zoom), photo swap, corner radius, border, opacity
+   - background: solid, gradient, blurred photo
+   - text with a bundled font library, styling and presets
+   - emoji picker and a starter sticker set
+3. **Layout tools:** snapping and guides, multi-select and marquee, align/distribute, group, lock/hide, Layers panel, copy/paste, context menu, shape masks, shadow, flip.
+4. **Photo adjustments and preview:** adjustments, filter presets, phone-frame preview.
+5. **More stickers and text depth:** shapes, sticker uploads ("My stickers"), more sticker packs, custom font upload.
+6. **Template depth and polish:** grow to hundreds of templates, SCRL-style recreations, save-as-template, "Re-layout for N slides" (§7.13), project backup export/import.
 
 Then the follow-up list (§3), starting with text behind subject.
 
@@ -321,4 +337,4 @@ Then the follow-up list (§3), starting with text behind subject.
   - Then the builder pauses for the owner to try it. The next milestone starts only after the owner's feedback.
 - Git (owner's decision):
   - Local git only, no remote.
-  - Never commit on main. One feature branch per milestone, merged into main locally after the owner signs off.
+  - Commit directly on main (owner's decision on 2026-11-23, overriding the earlier feature-branch rule for this repo). A reviewer agent checks each task's diff before its commit.
