@@ -1,0 +1,64 @@
+import { zipSync } from 'fflate'
+import { canvasSize } from '../model/formats'
+import { isParked, itemsOnSlide } from '../model/geometry'
+import type { ProjectDoc } from '../model/types'
+import { renderSlide, type ImageSource } from '../render/renderSlide'
+
+export interface ExportOptions {
+  type: 'jpeg' | 'png'
+  quality: number
+  onProgress?: (done: number, total: number) => void
+}
+
+export function slideFileName(index: number, ext: 'jpg' | 'png'): string {
+  return `${String(index + 1).padStart(2, '0')}.${ext}`
+}
+
+export function zipFileName(projectName: string): string {
+  const base = projectName.replace(/[^A-Za-z0-9 _-]/g, '-').trim()
+  return `${base || 'seamless'}.zip`
+}
+
+function toBlob(canvas: HTMLCanvasElement, type: string, quality: number): Promise<Blob> {
+  return new Promise((resolve, reject) =>
+    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Could not encode slide'))), type, quality),
+  )
+}
+
+export async function exportZip(
+  doc: ProjectDoc,
+  loadImage: (photoId: string) => Promise<ImageBitmap>,
+  opts: ExportOptions,
+): Promise<Blob> {
+  const { width, height } = canvasSize(doc)
+  const live = doc.items.filter((it) => !isParked(it, width))
+  const mime = opts.type === 'jpeg' ? 'image/jpeg' : 'image/png'
+  const ext = opts.type === 'jpeg' ? 'jpg' : 'png'
+  const files: Record<string, Uint8Array> = {}
+  const cache = new Map<string, ImageBitmap>()
+  try {
+    for (let i = 0; i < doc.slides; i++) {
+      const ids = new Set(itemsOnSlide(live, i, height).flatMap((it) => (it.photoId ? [it.photoId] : [])))
+      for (const [id, bmp] of cache)
+        if (!ids.has(id)) {
+          bmp.close()
+          cache.delete(id)
+        }
+      for (const id of ids) {
+        if (cache.has(id)) continue
+        try {
+          cache.set(id, await loadImage(id))
+        } catch (err) {
+          throw new Error(`Could not load a photo on slide ${i + 1}`, { cause: err })
+        }
+      }
+      const blob = await toBlob(renderSlide(doc, cache as Map<string, ImageSource>, i), mime, opts.quality)
+      files[slideFileName(i, ext)] = new Uint8Array(await blob.arrayBuffer())
+      opts.onProgress?.(i + 1, doc.slides)
+    }
+  } finally {
+    for (const bmp of cache.values()) bmp.close()
+  }
+  const zipped = zipSync(files, { level: 0 })
+  return new Blob([zipped as BlobPart], { type: 'application/zip' })
+}
