@@ -109,7 +109,7 @@ test('preset renders in its own font and properties edit style', async ({ page }
   await page.getByTestId('rail-text').click()
   await expect(page.getByTestId('text-preset-date')).toHaveCSS('font-family', /Bebas Neue/)
   await page.getByTestId('text-preset-date').click()
-  await expect.poll(async () => (await last(page)).style.fontFamily).toBe('Bebas Neue')
+  await expect.poll(async () => (await last(page)).style?.fontFamily).toBe('Bebas Neue')
   await expect(page.getByTestId('prop-bold')).toBeDisabled()
   await page.getByTestId('prop-uppercase').click()
   await expect.poll(async () => (await state(page)).doc.items.at(-1)).toMatchObject({ style: { uppercase: true } })
