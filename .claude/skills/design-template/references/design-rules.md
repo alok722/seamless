@@ -12,11 +12,12 @@ These come from researching what makes panorama carousels feel designer-made, th
 
 ## 1. Structure
 
-- **Slide 1 is a poster.** One big headline (display type filling 20–40% of the slide height) plus a small kicker (date, place, name). One dominant photo or none. It must work alone in the profile grid.
-- **Swipe cue on slide 1**: a bridge element visibly cut by the right edge, plus an explicit cue in the bottom-right (`SWIPE →` pill in Space Mono, an arrow sticker, or a scribble arrow). Never covered by a photo.
+- **Slide 1 is a poster.** One big headline (display type filling 20–40% of the slide height) plus a small kicker (date, place, name). One dominant photo filling 55–65% of the slide. It must work alone in the profile grid.
+- **Swipe cue on slide 1**: a bridge element visibly cut by the right edge, plus an explicit cue near the bottom-right (`SWIPE →` pill in Space Mono, an arrow sticker, or a scribble arrow). It may sit as a pill over the hero photo's edge; never hide it under a photo.
 - **Slide 2 carries a secondary hook** (a caption or a strong photo) — Instagram may re-serve a carousel from slide 2.
 - **The last slide bookends the first**: same headline font and colour, one repeated motif, an outro line ("same time next year?", "fin.", "to be continued…"), optionally a date stamp, 0–2 photos.
-- Photo count ≈ 1.5–2× slides. Hero slide 1 photo, middle slides 1–3 (photo dumps up to 4), closing 0–2.
+- Photo count ≈ 1–1.5× slides. Hero slide 1 photo, middle slides 1–2 (photo dumps up to 3), closing 1–2.
+- **Photos are the hero.** Photos cover 45–65% of the canvas (aim 50–60%), the biggest photo fills ≥50% of a slide, and no photo is under ~15% of a slide. Fewer, bigger photos beat many small ones.
 
 ## 2. Composition
 

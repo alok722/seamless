@@ -15,11 +15,14 @@ const rows = (await p.evaluate(async () => {
     const grid = new Uint8Array(cols * rws)
     for (const s of L.slots) for (let x = Math.max(0, Math.floor(s.x / G)); x < Math.min(cols, Math.ceil((s.x + s.width) / G)); x++) for (let y = Math.max(0, Math.floor(s.y / G)); y < Math.min(rws, Math.ceil((s.y + s.height) / G)); y++) grid[y * cols + x] = 1
     const cover = grid.reduce((a, v) => a + v, 0) / grid.length
-    const biggest = Math.max(...L.slots.map((s) => (s.width * s.height) / (1080 * H)))
-    return [d.occasion, d.id, d.slides, d.slots, +(cover * 100).toFixed(1), +(biggest * 100).toFixed(1)]
+    const areas = L.slots.map((s) => (s.width * s.height) / (1080 * H))
+    const items = [...(L.underlay ?? []), ...L.decorations]
+    const count = (k) => items.filter((i) => i.kind === k && !(k === 'text' && i.text.trim().length === 1)).length
+    return [d.occasion, d.id, d.slides, d.slots, +(cover * 100).toFixed(1), +(Math.max(...areas) * 100).toFixed(1), +(Math.min(...areas) * 100).toFixed(1), count('text'), count('sticker')]
   })
 })).filter((r) => !wanted || wanted.includes(r[0]) || wanted.includes(r[1]))
-for (const r of rows) console.log(`${r[4] < 40 ? 'LOW ' : 'ok  '} ${String(r[4]).padStart(5)}% canvas  biggest ${String(r[5]).padStart(5)}% of a slide  ${r[1]}`)
+const flag = (r) => r[4] < 45 ? 'LOW ' : r[4] > 65 || r[5] < 50 || r[6] < 15 || r[7] > 6 || r[8] < 3 || r[8] > 6 ? 'chk ' : 'ok  '
+for (const r of rows) console.log(`${flag(r)} ${String(r[4]).padStart(5)}% canvas  biggest ${String(r[5]).padStart(5)}%  smallest ${String(r[6]).padStart(5)}% of a slide  text ${r[7]}  stickers ${r[8]}  ${r[1]}`)
 const covers = rows.map((r) => r[4]).sort((a, b) => a - b)
 const q = (f) => covers[Math.floor(f * (covers.length - 1))]
 console.log(`\ndesigns ${rows.length}  photo coverage of canvas: min ${q(0)}%  p25 ${q(0.25)}%  median ${q(0.5)}%  p75 ${q(0.75)}%  max ${q(1)}%`)

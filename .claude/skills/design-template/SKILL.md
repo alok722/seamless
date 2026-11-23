@@ -16,7 +16,7 @@ The user will say very little: "add 6 Diwali templates", "more neon party ones",
 | Unspecified | Default |
 |---|---|
 | How many | 6 for a new occasion, 3 when adding to an existing one |
-| Slides / photos | Mix 3–7 slides (mostly 3–5), photos ≈ 1.5–2× slides, 3–12 |
+| Slides / photos | Mix 3–7 slides (mostly 3–5), photos ≈ 1–1.5× slides, 3–9, fewer and bigger |
 | Styles | Different lane per design (see `references/design-rules.md` → Lanes) |
 | Copy | Original, short, witty; placeholders like names/dates/places in brackets or realistic examples |
 | Photos | Borrow fitting samples from any theme folder; for occasions with no matching imagery (many cultural festivals), use respectful stand-ins and tell the owner |
@@ -39,7 +39,7 @@ Ask only when the request is genuinely ambiguous in a way that changes what gets
 
 3. **Plan the set before coding.** Write a short table (id, name, lane, slides/photos, palette, headline font, one-line concept, bridge plan). Check it against the rules: different lane, palette and headline font per design; at most a couple of solid backgrounds; a featured bridge on most cuts (see design-rules §2 on full-width motifs). This takes a minute and prevents a samey set.
 
-   **Photos are the hero, the design is the frame.** The owner's photos must dominate: aim for photos covering **≥40% of the canvas** (photo dumps ≥50%), at least one photo per design filling **≥40% of a slide**, and no photo smaller than ~12% of a slide. Decoration, type and stickers go in the gaps and over edges — never shrink photos to make room for more ornament. Measure with `node .claude/skills/design-template/scripts/coverage.mjs <occasion-or-id[,id…]>` (flags designs under 40% as LOW).
+   **Photos are the hero, the design is the frame.** The owner's photos must dominate: photos cover **45–65% of the canvas, aiming for 50–60%** (photo dumps 55–65%). At least one photo per design fills **≥50% of a slide**, and the slide 1 hero ideally fills 55–65%. No photo is smaller than ~15% of a slide. Above ~65% the design turns into a plain collage, so stop there. Keep at most ~6 text items and 3–6 stickers; the headline sits in a clean band or on a pill over a photo edge. A headline split across slides (one letter per slide) counts as one item. Text-heavy lanes (menu, receipt, chat, credits) blow the budget fast: merge rows into one multi-line text item and cut the weakest lines. Decoration, type and stickers go in the gaps and over edges — never shrink photos to make room for more ornament. Measure with `node .claude/skills/design-template/scripts/coverage.mjs <occasion-or-id[,id…]>`: it prints coverage, biggest and smallest photo, text and sticker counts, and flags `LOW` (under 45%) or `chk` (another budget missed; single-letter text items are not counted). Coverage counts each slot's full rectangle, so circle and arch masks read a little high.
 
 4. **Pick assets.**
    - Stickers: `node .claude/skills/design-template/scripts/assets.mjs stickers <word> [word…]` (searches 2,141 stickers; marks recolourable ones).
