@@ -1,6 +1,6 @@
-import { Images, LayoutTemplate, Palette, Smile, Type } from 'lucide-react'
+import { Images, Layers, LayoutTemplate, Palette, Smile, Type } from 'lucide-react'
 
-export type PanelKey = 'templates' | 'photos' | 'text' | 'elements' | 'background'
+export type PanelKey = 'templates' | 'photos' | 'text' | 'elements' | 'background' | 'layers'
 
 const ITEMS: { key: PanelKey; label: string; Icon: typeof Images }[] = [
   { key: 'templates', label: 'Templates', Icon: LayoutTemplate },
@@ -8,6 +8,7 @@ const ITEMS: { key: PanelKey; label: string; Icon: typeof Images }[] = [
   { key: 'text', label: 'Text', Icon: Type },
   { key: 'elements', label: 'Elements', Icon: Smile },
   { key: 'background', label: 'Background', Icon: Palette },
+  { key: 'layers', label: 'Layers', Icon: Layers },
 ]
 
 export function LeftRail({ open, onToggle }: { open: PanelKey | null; onToggle(key: PanelKey): void }) {

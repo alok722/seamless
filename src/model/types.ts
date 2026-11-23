@@ -15,6 +15,10 @@ export interface BaseItem {
   rotation: number
   opacity: number
   origin: 'template' | 'user'
+  groupId?: string
+  locked?: boolean
+  hidden?: boolean
+  name?: string
 }
 
 export type Edge = 'top' | 'right' | 'bottom' | 'left'
@@ -47,6 +51,7 @@ export interface PhotoItem extends BaseItem {
   frame: FrameStyle
   shadow: PhotoShadow | null
   filter: 'none' | 'bw'
+  flipX?: boolean
 }
 
 export interface ShapeItem extends BaseItem {

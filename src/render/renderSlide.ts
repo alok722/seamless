@@ -8,7 +8,7 @@ export type { ImageSource } from './assets'
 
 function drawAll(ctx: CanvasRenderingContext2D, doc: ProjectDoc, assets: Assets, width: number, height: number) {
   drawBackground(ctx, doc, assets, width, height)
-  for (const it of doc.items) if (!isParked(it, width)) drawItem(ctx, it, assets)
+  for (const it of doc.items) if (!it.hidden && !isParked(it, width)) drawItem(ctx, it, assets)
 }
 
 function makeCanvas(width: number, height: number) {

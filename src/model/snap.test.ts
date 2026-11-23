@@ -1,0 +1,45 @@
+import { expect, test } from 'vitest'
+import { createProject } from './project'
+import { snap, snapTargets } from './snap'
+import { item } from './testHelpers'
+
+const box = (minX: number, minY: number, w = 100, h = 100) => ({ minX, minY, maxX: minX + w, maxY: minY + h })
+
+test('edge snaps to a slide cut', () => {
+  const r = snap(box(977, 500), [{ axis: 'x', value: 1080 }], 6)
+  expect(r).toEqual({ dx: 3, dy: 0, guides: [{ axis: 'x', value: 1080 }] })
+})
+
+test('centre snaps to centre', () => {
+  const r = snap(box(495, 620), [{ axis: 'x', value: 540 }, { axis: 'y', value: 675 }], 6)
+  expect(r.dx).toBe(-5)
+  expect(r.dy).toBe(5)
+  expect(r.guides).toHaveLength(2)
+})
+
+test('no snap beyond the threshold', () => {
+  expect(snap(box(970, 0), [{ axis: 'x', value: 1080 }], 6)).toEqual({ dx: 0, dy: 0, guides: [] })
+})
+
+test('the nearest target wins', () => {
+  const r = snap(box(983, 300), [{ axis: 'x', value: 1080 }, { axis: 'x', value: 1082 }, { axis: 'x', value: 1088 }], 6)
+  expect(r.dx).toBe(-1)
+  expect(r.guides).toEqual([{ axis: 'x', value: 1082 }])
+})
+
+test('targets are cuts, slide centres, canvas lines and other visible unlocked items', () => {
+  const doc = {
+    ...createProject({ slides: 2 }),
+    items: [
+      item({ id: 'self', x: 0, y: 0 }),
+      item({ id: 'other', x: 300, y: 400, width: 200, height: 100 }),
+      item({ id: 'locked', x: 700, y: 700, locked: true }),
+      item({ id: 'hidden', x: 800, y: 800, hidden: true }),
+    ],
+  }
+  const t = snapTargets(doc, new Set(['self']))
+  const xs = t.filter((g) => g.axis === 'x').map((g) => g.value).sort((a, b) => a - b)
+  const ys = t.filter((g) => g.axis === 'y').map((g) => g.value).sort((a, b) => a - b)
+  expect(xs).toEqual([0, 300, 400, 500, 540, 1080, 1620, 2160])
+  expect(ys).toEqual([0, 400, 450, 500, 675, 1350])
+})

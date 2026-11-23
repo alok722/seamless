@@ -1,14 +1,9 @@
-import type Konva from 'konva'
 import { memo } from 'react'
 import { Shape } from 'react-konva'
 import type { TextItem } from '../../../model/types'
 import { drawText } from '../../../render/draw'
 import { measureTextHeight } from '../../../text/layout'
 import type { PhotoNodeHandlers } from './PhotoNode'
-
-export interface TextNodeHandlers extends PhotoNodeHandlers {
-  onTextScaleEnd(id: string, node: Konva.Node, k: number): void
-}
 
 export const TextNode = memo(function TextNode({
   item,
@@ -21,7 +16,7 @@ export const TextNode = memo(function TextNode({
   parked: boolean
   editing: boolean
   draggable: boolean
-  handlers: TextNodeHandlers
+  handlers: PhotoNodeHandlers
 }) {
   return (
     <Shape
@@ -35,7 +30,9 @@ export const TextNode = memo(function TextNode({
       offsetY={item.height / 2}
       rotation={item.rotation}
       opacity={item.opacity * (parked ? 0.35 : 1)}
-      draggable={draggable}
+      draggable={draggable && !item.locked}
+      listening={!item.locked}
+      dragBoundFunc={(pos) => handlers.dragBound(item.id, pos)}
       sceneFunc={(context, shape) => {
         if (editing) return
         drawText(context._context, { ...item, width: shape.width(), height: shape.height() })
@@ -46,11 +43,10 @@ export const TextNode = memo(function TextNode({
         context.closePath()
         context.fillStrokeShape(shape)
       }}
-      onMouseDown={() => handlers.onSelect(item.id)}
+      onMouseDown={(e) => handlers.onSelect(item.id, e.evt.shiftKey)}
       onDblClick={() => handlers.onDoubleClick(item.id)}
-      onDragStart={() => handlers.onGestureStart(item.id)}
-      onDragEnd={(e) => handlers.onGestureEnd(item.id, e.target, e.evt.altKey)}
-      onTransformStart={() => handlers.onGestureStart(item.id)}
+      onDragStart={() => handlers.onDragStart(item.id)}
+      onDragEnd={(e) => handlers.onDragEnd(item.id, e.evt.altKey)}
       onTransform={(e) => {
         const n = e.target
         if (Math.abs(n.scaleX() - n.scaleY()) < 1e-6 && Math.abs(n.scaleX() - 1) > 1e-6) return
@@ -59,12 +55,6 @@ export const TextNode = memo(function TextNode({
         const dh = (h - n.height()) / 2
         const rad = (n.rotation() * Math.PI) / 180
         n.setAttrs({ scaleX: 1, scaleY: 1, width: w, height: h, offsetX: w / 2, offsetY: h / 2, x: n.x() - Math.sin(rad) * dh, y: n.y() + Math.cos(rad) * dh })
-      }}
-      onTransformEnd={(e) => {
-        const n = e.target
-        const k = n.scaleX()
-        if (Math.abs(k - 1) > 1e-6) handlers.onTextScaleEnd(item.id, n, k)
-        else handlers.onGestureEnd(item.id, n, false)
       }}
     />
   )

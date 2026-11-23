@@ -10,7 +10,7 @@ const same = (a: Background, b: Background) => JSON.stringify(a) === JSON.string
 
 export function photoOrder(doc: ProjectDoc, allPhotoIds: string[]): string[] {
   const allowed = new Set(allPhotoIds)
-  const framed = readingOrder(doc.items.filter((i): i is PhotoItem => i.kind === 'photo' && !!i.photoId && allowed.has(i.photoId)))
+  const framed = readingOrder(doc.items.filter((i): i is PhotoItem => i.kind === 'photo' && !i.hidden && !!i.photoId && allowed.has(i.photoId)))
   const out: string[] = []
   for (const id of [...framed.map((i) => i.photoId!), ...allPhotoIds]) if (!out.includes(id)) out.push(id)
   return out

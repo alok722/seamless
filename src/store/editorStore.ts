@@ -1,13 +1,19 @@
 import { produce } from 'immer'
 import { createStore, type StoreApi } from 'zustand/vanilla'
+import { alignItems, distributeItems, intersects, orderItems, unionBounds, withGroups, type AlignEdge, type ZOrder } from '../model/arrange'
 import { canvasSize } from '../model/formats'
-import { isParked, panCrop, readingOrder, zoomCrop } from '../model/geometry'
+import { isParked, panCrop, readingOrder, rotatedBounds, zoomCrop, type Bounds } from '../model/geometry'
 import { resizeProject } from '../model/project'
 import type { Background, Format, Item, PhotoItem, ProjectDoc, ShapeItem, StickerItem, TextItem, TextStyle } from '../model/types'
 import { photoBox } from '../render/masks'
 import { applyTemplate } from '../templates/apply'
 import type { TemplateOption } from '../templates/types'
 import { History } from './history'
+
+export interface ClipboardData {
+  projectId: string
+  items: Item[]
+}
 
 export interface EditorState {
   doc: ProjectDoc
@@ -32,13 +38,28 @@ export interface EditorState {
   undo(): void
   redo(): void
   select(ids: string[]): void
+  selectAdd(id: string): void
+  selectToggle(id: string): void
+  selectInRect(rect: Bounds, add?: boolean): void
+  align(edge: AlignEdge, to: 'selection' | 'slide'): void
+  distribute(axis: 'x' | 'y'): void
+  group(): void
+  ungroup(): void
+  setLocked(ids: string[], v: boolean): void
+  setHidden(ids: string[], v: boolean): void
+  copySelection(): ClipboardData
+  paste(data: ClipboardData, at?: { x: number; y: number }): void
+  bringTo(ids: string[], to: ZOrder): void
+  moveLayer(ids: string[], targetId: string, place: 'above' | 'below'): void
+  renameItem(id: string, name: string): void
+  flipSelected(): void
   addItems(items: Item[]): void
   updateItem(id: string, patch: Partial<PhotoItem>): void
   updateItems(ids: string[], patch: Partial<PhotoItem> | Partial<TextItem> | Partial<StickerItem> | Partial<ShapeItem>): void
   setBackground(bg: Background): void
   removeSelected(): void
   duplicateSelected(): void
-  reorder(id: string, to: 'forward' | 'backward' | 'front' | 'back'): void
+  reorder(id: string, to: ZOrder): void
   nudge(dx: number, dy: number): void
   setSlides(n: number): void
   setFormat(f: Format): void
@@ -96,6 +117,15 @@ export function createEditorStore(initial: ProjectDoc, options: EditorOptions = 
       if (next === prev) return
       history.push(prev)
       set({ doc: next, ...flags() })
+    }
+
+    const reorderTo = (next: Item[]) => {
+      const items = get().doc.items
+      if (next.every((it, i) => it === items[i])) return
+      get().commit((d) => {
+        const byId = new Map(d.items.map((i) => [i.id, i]))
+        d.items = next.map((i) => byId.get(i.id)!)
+      })
     }
 
     const restore = (step: (current: ProjectDoc) => ProjectDoc | null) => {
@@ -189,7 +219,7 @@ export function createEditorStore(initial: ProjectDoc, options: EditorOptions = 
       fillEmpty: (photoIds) =>
         get().commit((d) => {
           const w = canvasSize(d).width
-          const empty = readingOrder(d.items.filter((i): i is PhotoItem => i.kind === 'photo' && !i.photoId && !isParked(i, w)))
+          const empty = readingOrder(d.items.filter((i): i is PhotoItem => i.kind === 'photo' && !i.photoId && !i.hidden && !isParked(i, w)))
           empty.forEach((it, i) => {
             if (i < photoIds.length) {
               it.photoId = photoIds[i]
@@ -218,7 +248,132 @@ export function createEditorStore(initial: ProjectDoc, options: EditorOptions = 
       undo: () => restore((current) => history.undo(current)),
       redo: () => restore((current) => history.redo(current)),
 
-      select: (ids) => set({ selectedIds: ids }),
+      select: (ids) => set({ selectedIds: withGroups(get().doc.items, ids) }),
+
+      selectAdd: (id) => {
+        const cur = get().selectedIds
+        set({ selectedIds: [...cur, ...withGroups(get().doc.items, [id]).filter((x) => !cur.includes(x))] })
+      },
+
+      selectToggle: (id) => {
+        const cur = get().selectedIds
+        const members = withGroups(get().doc.items, [id])
+        if (cur.includes(id)) set({ selectedIds: cur.filter((x) => !members.includes(x)) })
+        else get().selectAdd(id)
+      },
+
+      selectInRect: (rect, add = false) => {
+        const items = get().doc.items
+        const free = new Set(items.filter((i) => !i.locked && !i.hidden).map((i) => i.id))
+        const hits = items.filter((i) => free.has(i.id) && intersects(rotatedBounds(i), rect)).map((i) => i.id)
+        const ids = withGroups(items, hits).filter((id) => free.has(id))
+        const cur = add ? get().selectedIds : []
+        set({ selectedIds: [...cur, ...ids.filter((id) => !cur.includes(id))] })
+      },
+
+      align: (edge, to) => get().commit((d) => alignItems(d, get().selectedIds, edge, to)),
+
+      distribute: (axis) => get().commit((d) => distributeItems(d, get().selectedIds, axis)),
+
+      group: () => {
+        const sel = new Set(get().selectedIds)
+        const items = get().doc.items
+        if (items.filter((i) => sel.has(i.id)).length < 2) return
+        const groupId = crypto.randomUUID()
+        const top = items.findLastIndex((i) => sel.has(i.id))
+        get().commit((d) => {
+          const members = d.items.filter((i) => sel.has(i.id))
+          const others = d.items.filter((i) => !sel.has(i.id))
+          const at = d.items.slice(0, top).filter((i) => !sel.has(i.id)).length
+          for (const m of members) m.groupId = groupId
+          d.items = [...others.slice(0, at), ...members, ...others.slice(at)]
+        })
+      },
+
+      ungroup: () => {
+        const sel = new Set(get().selectedIds)
+        get().commit((d) => {
+          for (const it of d.items) if (sel.has(it.id)) delete it.groupId
+        })
+      },
+
+      setLocked: (ids, v) => {
+        const sel = new Set(ids)
+        get().commit((d) => {
+          for (const it of d.items)
+            if (sel.has(it.id)) {
+              if (v) it.locked = true
+              else delete it.locked
+            }
+        })
+      },
+
+      setHidden: (ids, v) => {
+        const sel = new Set(ids)
+        get().commit((d) => {
+          for (const it of d.items)
+            if (sel.has(it.id)) {
+              if (v) it.hidden = true
+              else delete it.hidden
+            }
+        })
+        if (v) set({ selectedIds: get().selectedIds.filter((id) => !sel.has(id)) })
+      },
+
+      copySelection: () => {
+        const sel = new Set(get().selectedIds)
+        const doc = get().doc
+        return { projectId: doc.id, items: doc.items.filter((i) => sel.has(i.id)) }
+      },
+
+      paste: (data, at) => {
+        if (!data.items.length) return
+        const foreign = data.projectId !== get().doc.id
+        const b = unionBounds(data.items)
+        const dx = at ? at.x - (b.minX + b.maxX) / 2 : 40
+        const dy = at ? at.y - (b.minY + b.maxY) / 2 : 40
+        const groups = new Map<string, string>()
+        const copies = data.items.map((i): Item => {
+          const copy: Item = { ...i, id: crypto.randomUUID(), x: i.x + dx, y: i.y + dy, origin: 'user' }
+          if (i.groupId) {
+            if (!groups.has(i.groupId)) groups.set(i.groupId, crypto.randomUUID())
+            copy.groupId = groups.get(i.groupId)
+          }
+          if (foreign && copy.kind === 'photo') copy.photoId = null
+          return copy
+        })
+        get().addItems(copies)
+        set({ selectedIds: copies.map((c) => c.id), cropId: null })
+      },
+
+      bringTo: (ids, to) => reorderTo(orderItems(get().doc.items, new Set(ids), to)),
+
+      moveLayer: (ids, targetId, place) => {
+        const sel = new Set(ids)
+        const items = get().doc.items
+        const rest = items.filter((i) => !sel.has(i.id))
+        const t = rest.findIndex((i) => i.id === targetId)
+        if (t < 0) return
+        const at = place === 'above' ? t + 1 : t
+        reorderTo([...rest.slice(0, at), ...items.filter((i) => sel.has(i.id)), ...rest.slice(at)])
+      },
+
+      renameItem: (id, name) => {
+        const trimmed = name.trim()
+        get().commit((d) => {
+          const it = d.items.find((i) => i.id === id)
+          if (!it) return
+          if (trimmed) it.name = trimmed
+          else delete it.name
+        })
+      },
+
+      flipSelected: () => {
+        const sel = new Set(get().selectedIds)
+        get().commit((d) => {
+          for (const it of d.items) if (sel.has(it.id) && (it.kind === 'photo' || it.kind === 'sticker')) it.flipX = !it.flipX
+        })
+      },
 
       addItems: (items) =>
         get().commit((d) => {
@@ -252,33 +407,16 @@ export function createEditorStore(initial: ProjectDoc, options: EditorOptions = 
         set({ selectedIds: [], cropId: null })
       },
 
-      duplicateSelected: () => {
-        const sel = new Set(get().selectedIds)
-        const copies = get()
-          .doc.items.filter((i) => sel.has(i.id))
-          .map((i) => ({ ...i, id: crypto.randomUUID(), x: i.x + 40, y: i.y + 40, origin: 'user' as const }))
-        if (copies.length === 0) return
-        get().addItems(copies)
-        set({ selectedIds: copies.map((c) => c.id) })
-      },
+      duplicateSelected: () => get().paste(get().copySelection()),
 
-      reorder: (id, to) =>
-        get().commit((d) => {
-          const from = d.items.findIndex((i) => i.id === id)
-          if (from < 0) return
-          const last = d.items.length - 1
-          const target = { front: last, back: 0, forward: Math.min(last, from + 1), backward: Math.max(0, from - 1) }[to]
-          if (target === from) return
-          const [it] = d.items.splice(from, 1)
-          d.items.splice(target, 0, it)
-        }),
+      reorder: (id, to) => get().bringTo([id], to),
 
       nudge: (dx, dy) => {
         const sel = new Set(get().selectedIds)
         if (sel.size === 0) return
         get().commit((d) => {
           for (const it of d.items)
-            if (sel.has(it.id)) {
+            if (sel.has(it.id) && !it.locked) {
               it.x += dx
               it.y += dy
             }
