@@ -38,6 +38,8 @@ export function ContextMenu({ x, y, at, onClose }: { x: number; y: number; at: {
   const grouped = selected.some((i) => i.groupId)
   const allLocked = has && selected.every((i) => i.locked)
   const flippable = selected.some((i) => i.kind === 'photo' || i.kind === 'sticker')
+  const only = selected.length === 1 ? selected[0] : undefined
+  const repositionId = only?.kind === 'photo' && only.photoId ? only.id : null
 
   useLayoutEffect(() => {
     const el = ref.current
@@ -98,6 +100,7 @@ export function ContextMenu({ x, y, at, onClose }: { x: number; y: number; at: {
       { key: 'lock', label: allLocked ? 'Unlock' : 'Lock', hint: `${MOD}L`, disabled: !has, run: () => toggleLock(store) },
       { key: 'hide', label: 'Hide', disabled: !has, run: () => s.setHidden(s.selectedIds, true) },
       ...(flippable ? [{ key: 'flip', label: 'Flip', run: () => s.flipSelected() }] : []),
+      ...(repositionId ? [{ key: 'reposition', label: 'Reposition photo', hint: '↵', run: () => s.setCropId(repositionId) }] : []),
     ],
   ]
 

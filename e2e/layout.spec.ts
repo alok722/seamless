@@ -220,7 +220,7 @@ test('a flipped photo pans with the pointer in crop mode', async ({ page }) => {
   await selectItem(page, 0)
   await page.getByTestId('prop-flip-photo').check()
   await expect.poll(async () => ((await state(page)).doc.items[0] as unknown as { flipX?: boolean }).flipX).toBe(true)
-  await page.getByTestId('prop-crop').click()
+  await page.getByTestId('prop-reposition').click()
   const focusX = async () => ((await state(page)).doc.items[0] as unknown as { crop: { focusX: number } }).crop.focusX
   const before = await focusX()
   const c = await itemCenterOnScreen(page, 0)

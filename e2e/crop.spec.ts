@@ -51,18 +51,16 @@ test('drop panel photo on a frame replaces its photo', async ({ page }) => {
   expect((await photo(page, 0)).x).toBe(target.x)
 })
 
-test('option-drag swaps two frames', async ({ page }) => {
+test('dragging a frame onto another swaps them', async ({ page }) => {
   await newProjectWith(page, wide)
   const [a, b] = [await photo(page, 0), await photo(page, 1)]
   const from = await itemCenterOnScreen(page, 0)
   const to = await itemCenterOnScreen(page, 1)
-  await page.keyboard.down('Alt')
   await page.mouse.move(from.x, from.y)
   await page.mouse.down()
   await page.mouse.move((from.x + to.x) / 2, to.y, { steps: 5 })
   await page.mouse.move(to.x, to.y, { steps: 5 })
   await page.mouse.up()
-  await page.keyboard.up('Alt')
   await expect.poll(async () => (await photo(page, 0)).photoId).toBe(b.photoId)
   expect((await photo(page, 1)).photoId).toBe(a.photoId)
   expect((await photo(page, 0)).x).toBe(a.x)
