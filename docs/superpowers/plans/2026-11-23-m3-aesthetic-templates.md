@@ -36,7 +36,7 @@
 **Produces:**
 - `PhotoItem` gains:
   - `mask: Mask`, where `Mask = { kind: 'rect' } | { kind: 'ellipse' } | { kind: 'arch' } | { kind: 'heart' } | { kind: 'blob'; seed: number } | { kind: 'torn'; seed: number; edges: ('top' | 'right' | 'bottom' | 'left')[] } | { kind: 'path'; d: string }`. The `path` `d` is in a 0–1 unit box.
-  - `frame: FrameStyle`, where `FrameStyle = 'none' | 'polaroid' | 'keyline' | 'film'`.
+  - `frame: FrameStyle`, where `FrameStyle = 'none' | 'print' | 'polaroid' | 'keyline' | 'line' | 'film' | 'filmstrip'`. These are the variants in SCRL's public Frames picker. The frame's paper colour is the existing `borderColor`.
   - `shadow: { color: string; blur: number; offsetY: number } | null`.
   - `filter: 'none' | 'bw'`.
 - New `ShapeItem { kind: 'shape'; shape: 'torn-strip' | 'paper' | 'tape'; fill: string; seed: number }`, added to `Item`.
@@ -60,9 +60,12 @@
   - the border strokes the same path;
   - `filter: 'bw'` uses `ctx.filter = 'grayscale(1)'` for the image draw only.
 - Frame styles are drawn around the image inside the item box:
-  - polaroid: a white card, 4% padding sides/top, 18% bottom;
-  - keyline: a white border plus a 1.5% dark inner line;
-  - film: a near-black border with sprocket holes on the long sides.
+  - print: an even 5% paper border;
+  - polaroid: 5% sides/top and 20% bottom;
+  - keyline: a 5% paper border plus a 0.6% dark line at the image edge;
+  - line: a 0.8% outline only, with no paper;
+  - film: a near-black 35mm negative border, rough inner edge, and orange edge markings on the long side;
+  - filmstrip: a near-black band with sprocket holes along both long sides.
   - The image area shrinks accordingly. Crop covers the image area, not the item box.
 - Shadow: drawn under the frame/mask outline with `shadowBlur` scaled by the transform, as text does.
 - `drawShape(ctx, item)`:

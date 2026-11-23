@@ -12,7 +12,7 @@ test('createProject defaults', () => {
     1,
     { kind: 'solid', color: '#ffffff' },
     [],
-    2,
+    3,
   ])
 })
 

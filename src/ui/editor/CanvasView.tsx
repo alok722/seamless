@@ -273,7 +273,7 @@ export function CanvasView() {
                 draggable={!spaceHeld && editing !== it.id}
                 handlers={handlers}
               />
-            ) : (
+            ) : it.kind === 'sticker' ? (
               <StickerNode
                 key={it.id}
                 item={it}
@@ -282,7 +282,7 @@ export function CanvasView() {
                 draggable={!spaceHeld}
                 handlers={handlers}
               />
-            ),
+            ) : null,
           )}
         </Layer>
         <Layer listening={false}>

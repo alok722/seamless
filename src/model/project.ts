@@ -9,7 +9,16 @@ interface PhotoSize {
   height: number
 }
 
-export const PHOTO_STYLE = { opacity: 1, cornerRadius: 0, borderWidth: 0, borderColor: '#ffffff' }
+export const PHOTO_STYLE: Pick<PhotoItem, 'opacity' | 'cornerRadius' | 'borderWidth' | 'borderColor' | 'mask' | 'frame' | 'shadow' | 'filter'> = {
+  opacity: 1,
+  cornerRadius: 0,
+  borderWidth: 0,
+  borderColor: '#ffffff',
+  mask: { kind: 'rect' },
+  frame: 'none',
+  shadow: null,
+  filter: 'none',
+}
 
 export function photoIdOf(it: Item): string | null {
   return it.kind === 'photo' ? it.photoId : null
@@ -28,7 +37,7 @@ export function createProject(init: { name?: string; format?: Format; slides?: n
   const now = Date.now()
   return {
     id: crypto.randomUUID(),
-    schemaVersion: 2,
+    schemaVersion: 3,
     name: init.name ?? 'Untitled',
     format: init.format ?? 'portrait',
     slides: clampSlides(init.slides ?? 1),

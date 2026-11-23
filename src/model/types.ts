@@ -17,6 +17,25 @@ export interface BaseItem {
   origin: 'template' | 'user'
 }
 
+export type Edge = 'top' | 'right' | 'bottom' | 'left'
+
+export type Mask =
+  | { kind: 'rect' }
+  | { kind: 'ellipse' }
+  | { kind: 'arch' }
+  | { kind: 'heart' }
+  | { kind: 'blob'; seed: number }
+  | { kind: 'torn'; seed: number; edges: Edge[] }
+  | { kind: 'path'; d: string }
+
+export type FrameStyle = 'none' | 'print' | 'polaroid' | 'keyline' | 'line' | 'film' | 'filmstrip'
+
+export interface PhotoShadow {
+  color: string
+  blur: number
+  offsetY: number
+}
+
 export interface PhotoItem extends BaseItem {
   kind: 'photo'
   photoId: string | null
@@ -24,6 +43,17 @@ export interface PhotoItem extends BaseItem {
   cornerRadius: number
   borderWidth: number
   borderColor: string
+  mask: Mask
+  frame: FrameStyle
+  shadow: PhotoShadow | null
+  filter: 'none' | 'bw'
+}
+
+export interface ShapeItem extends BaseItem {
+  kind: 'shape'
+  shape: 'torn-strip' | 'paper' | 'tape'
+  fill: string
+  seed: number
 }
 
 export interface TextStyle {
@@ -54,12 +84,15 @@ export interface StickerItem extends BaseItem {
   flipX: boolean
 }
 
-export type Item = PhotoItem | TextItem | StickerItem
+export type Item = PhotoItem | TextItem | StickerItem | ShapeItem
 
 export type Background =
   | { kind: 'solid'; color: string }
   | { kind: 'linear'; angle: number; stops: { offset: number; color: string }[] }
   | { kind: 'photo'; photoId: string; blur: number; dim: number }
+  | { kind: 'pattern'; style: PatternStyle; colors: string[]; seed: number }
+
+export type PatternStyle = 'waves' | 'blobs' | 'radial' | 'grain'
 
 export interface TemplateRef {
   templateId: string
@@ -68,7 +101,7 @@ export interface TemplateRef {
 
 export interface ProjectDoc {
   id: string
-  schemaVersion: 2
+  schemaVersion: 3
   name: string
   format: Format
   slides: number

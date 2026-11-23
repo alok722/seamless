@@ -34,6 +34,7 @@ export function drawBackground(ctx: Ctx, doc: ProjectDoc, assets: Assets, w: num
     ctx.fillRect(0, 0, w, h)
     return
   }
+  if (bg.kind === 'pattern') return
   ctx.fillStyle = '#ffffff'
   ctx.fillRect(0, 0, w, h)
   if (assets.background) ctx.drawImage(assets.background, 0, 0, w, h)
@@ -130,6 +131,6 @@ export function drawItem(ctx: Ctx, item: Item, assets: Assets): void {
   ctx.globalAlpha *= item.opacity
   if (item.kind === 'photo') drawPhoto(ctx, item, item.photoId ? assets.photos.get(item.photoId) : undefined)
   else if (item.kind === 'text') drawText(ctx, item)
-  else drawSticker(ctx, item, assets.stickers.get(stickerKey(item.ref)))
+  else if (item.kind === 'sticker') drawSticker(ctx, item, assets.stickers.get(stickerKey(item.ref)))
   ctx.restore()
 }

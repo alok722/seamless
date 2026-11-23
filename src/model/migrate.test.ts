@@ -33,10 +33,17 @@ function v1Doc(id = 'p1') {
   }
 }
 
+const V3_PHOTO = { mask: { kind: 'rect' }, frame: 'none', shadow: null, filter: 'none' }
+
 const migrated = {
   ...v1Doc(),
-  schemaVersion: 2,
-  items: [{ ...v1Doc().items[0], opacity: 1, cornerRadius: 0, borderWidth: 0, borderColor: '#ffffff' }],
+  schemaVersion: 3,
+  items: [{ ...v1Doc().items[0], opacity: 1, cornerRadius: 0, borderWidth: 0, borderColor: '#ffffff', ...V3_PHOTO }],
+}
+
+function v2Doc() {
+  const text = { id: 't1', kind: 'text', x: 0, y: 0, width: 100, height: 40, rotation: 0, opacity: 1, origin: 'user', text: 'Hi', style: {} }
+  return { ...v1Doc(), schemaVersion: 2, items: [{ ...v1Doc().items[0], opacity: 0.5, cornerRadius: 12, borderWidth: 4, borderColor: '#000000' }, text] }
 }
 
 beforeEach(async () => {
@@ -49,13 +56,22 @@ describe('migrateDoc', () => {
     expect(migrateDoc(v1Doc())).toEqual(migrated)
   })
 
-  it('returns v2 docs unchanged', () => {
+  it('migrates v2 photos to v3 defaults and leaves other items alone', () => {
+    const v2 = v2Doc()
+    const out = migrateDoc(v2)
+    expect(out.schemaVersion).toBe(3)
+    expect(out.items[0]).toEqual({ ...v2.items[0], ...V3_PHOTO })
+    expect(out.items[1]).toEqual(v2.items[1])
+  })
+
+  it('returns v3 docs unchanged', () => {
     const d = createProject()
+    expect(d.schemaVersion).toBe(3)
     expect(migrateDoc(d)).toBe(d)
   })
 
-  it('throws on schemaVersion 3', () => {
-    expect(() => migrateDoc({ ...v1Doc(), schemaVersion: 3 })).toThrow('Unsupported project version')
+  it('throws on schemaVersion 4', () => {
+    expect(() => migrateDoc({ ...v1Doc(), schemaVersion: 4 })).toThrow('Unsupported project version')
   })
 
   it('getProject and listProjects return migrated docs', async () => {
@@ -66,7 +82,7 @@ describe('migrateDoc', () => {
 
   it('listProjects skips records it cannot read', async () => {
     await db.projects.put(v1Doc() as never)
-    await db.projects.put({ ...v1Doc('p2'), schemaVersion: 3 } as never)
+    await db.projects.put({ ...v1Doc('p2'), schemaVersion: 4 } as never)
     expect(await listProjects()).toEqual([migrated])
   })
 

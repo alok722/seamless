@@ -39,7 +39,7 @@ test('opens an M1 project', async ({ page }) => {
   await page.goto(`/p/${id}`)
   const s = await state(page)
   expect(s.doc.items).toHaveLength(1)
-  expect((s.doc as unknown as { schemaVersion: number }).schemaVersion).toBe(2)
+  expect((s.doc as unknown as { schemaVersion: number }).schemaVersion).toBe(3)
   await page.getByTestId('export-open').click()
   const download = page.waitForEvent('download')
   await page.getByTestId('export-go').click()
