@@ -1,6 +1,8 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ImagePlus, Search, X } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
+import { useShallow } from 'zustand/react/shallow'
+import { FORMATS, SLIDE_WIDTH } from '../../model/formats'
 import type { ShapeItem, StickerItem, StickerRef } from '../../model/types'
 import { drawShape } from '../../render/draw'
 import { deleteSticker, listStickers } from '../../storage/assetsRepo'
@@ -13,7 +15,8 @@ import { pushRecent, recentStickers } from '../../stickers/recent'
 import { searchStickers } from '../../stickers/search'
 import { EMOJI, EMOJI_CATEGORIES, searchEmoji } from '../../stickers/emoji'
 import { importStickerFile, STICKER_ACCEPT } from '../../stickers/userStickers'
-import { useEditorContext } from './editorContext'
+import { useEditor, useEditorContext } from './editorContext'
+import { FRAME_PRESETS, framePhoto, framePreview, type FramePreset } from './frames'
 import { freeSpot, slideCenterNearView } from './placement'
 
 const STICKER_SIZE = 240
@@ -78,6 +81,43 @@ const previewShape = (s: ShapeDef) => (ctx: CanvasRenderingContext2D, w: number,
 const PREVIEWS = SHAPES.map(previewShape)
 const BASIC_PREVIEWS = BASIC_SHAPES.map(previewShape)
 
+const FRAME_PREVIEWS = FRAME_PRESETS.map((p) => framePreview(p, 5))
+
+function Frames() {
+  const { store, viewport } = useEditorContext()
+  const photoIds = useEditor(useShallow((s) => s.doc.items.filter((i) => i.kind === 'photo' && s.selectedIds.includes(i.id)).map((i) => i.id)))
+  const apply = (p: FramePreset) => {
+    const s = store.getState()
+    if (photoIds.length) {
+      s.updateItems(photoIds, { frame: p.frame, mask: p.mask, borderColor: p.borderColor, shadow: p.shadow })
+      return
+    }
+    const k = Math.min(1, (0.7 * FORMATS[s.doc.format].height) / p.height, (0.8 * SLIDE_WIDTH) / p.width)
+    const c = slideCenterNearView(store, viewport)
+    const at = freeSpot(store, c.x - (p.width * k) / 2, c.y - (p.height * k) / 2)
+    const it = framePhoto(p, at, k)
+    s.addItems([it])
+    s.select([it.id])
+  }
+  return (
+    <>
+      <p className="panel__hint" data-testid="frames-hint">
+        {photoIds.length
+          ? `Click a frame to restyle the ${photoIds.length === 1 ? 'selected photo' : `${photoIds.length} selected photos`}.`
+          : 'Click a frame to add it empty, then drag a photo from Photos onto it. Select photos first to restyle them instead.'}
+      </p>
+      <div className="frame-presets">
+        {FRAME_PRESETS.map((p, i) => (
+          <button key={p.id} className="frame-preset" data-testid={`frame-preset-${p.id}`} title={p.label} onClick={() => apply(p)}>
+            <MiniCanvas width={64} height={64} draw={FRAME_PREVIEWS[i]} />
+            <span>{p.label}</span>
+          </button>
+        ))}
+      </div>
+    </>
+  )
+}
+
 function MyStickers({ onAdd }: { onAdd(s: UserStickerRecord): void }) {
   const stickers = useLiveQuery(listStickers)
   const input = useRef<HTMLInputElement>(null)
@@ -129,7 +169,7 @@ function MyStickers({ onAdd }: { onAdd(s: UserStickerRecord): void }) {
 
 export function ElementsPanel() {
   const { store, viewport } = useEditorContext()
-  const [tab, setTab] = useState<'stickers' | 'emoji' | 'mine'>('stickers')
+  const [tab, setTab] = useState<'stickers' | 'frames' | 'emoji' | 'mine'>('stickers')
   const [query, setQuery] = useState('')
   const [pack, setPack] = useState('all')
   const [stickerQuery, setStickerQuery] = useState('')
@@ -192,6 +232,9 @@ export function ElementsPanel() {
         <button role="radio" className="segmented__item" aria-checked={tab === 'stickers'} data-testid="elements-tab-stickers" onClick={() => setTab('stickers')}>
           Stickers
         </button>
+        <button role="radio" className="segmented__item" aria-checked={tab === 'frames'} data-testid="elements-tab-frames" onClick={() => setTab('frames')}>
+          Frames
+        </button>
         <button role="radio" className="segmented__item" aria-checked={tab === 'emoji'} data-testid="elements-tab-emoji" onClick={() => setTab('emoji')}>
           Emoji
         </button>
@@ -249,6 +292,8 @@ export function ElementsPanel() {
             </>
           )}
         </>
+      ) : tab === 'frames' ? (
+        <Frames />
       ) : tab === 'mine' ? (
         <MyStickers onAdd={(s) => add({ set: 'user', id: s.id }, s.width, s.height)} />
       ) : (
