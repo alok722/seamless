@@ -1,10 +1,10 @@
 import { ArrowLeft, Minus, Plus } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation } from 'wouter'
 import { FORMATS, MAX_SLIDES } from '../../model/formats'
 import { createProject } from '../../model/project'
 import type { Format } from '../../model/types'
-import { assetsOf } from '../../render/assets'
+import { assetsOf, type ImageSource } from '../../render/assets'
 import { saveProject } from '../../storage/projectsRepo'
 import { applyTemplate } from '../../templates/apply'
 import { FAMILIES, listTemplates } from '../../templates/catalog'
@@ -18,9 +18,10 @@ const MAX_PHOTOS = 40
 const placeholderId = (i: number) => `placeholder-${i}`
 
 const SHADES = ['#d4d4d8', '#bfbfc7', '#e3e3e8', '#c9c9d0']
+const SAMPLE_COUNT = 12
 
-function placeholderPhotos() {
-  const tiles = SHADES.map((shade) => {
+function greyTiles(): ImageSource[] {
+  return SHADES.map((shade) => {
     const c = document.createElement('canvas')
     c.width = 8
     c.height = 8
@@ -29,7 +30,32 @@ function placeholderPhotos() {
     ctx.fillRect(0, 0, 8, 8)
     return c
   })
-  return new Map(Array.from({ length: MAX_PHOTOS }, (_, i) => [placeholderId(i), tiles[i % tiles.length]]))
+}
+
+async function loadSamples(): Promise<ImageSource[]> {
+  return Promise.all(
+    Array.from({ length: SAMPLE_COUNT }, async (_, i) => {
+      const res = await fetch(`/samples/${String(i + 1).padStart(2, '0')}.jpg`)
+      if (!res.ok) throw new Error(`Sample ${i + 1}: ${res.status}`)
+      return createImageBitmap(await res.blob())
+    }),
+  )
+}
+
+function useSamples(): { tiles: ImageSource[]; state: 'loading' | 'ready' | 'failed' } {
+  const [grey] = useState(greyTiles)
+  const [loaded, setLoaded] = useState<{ tiles: ImageSource[]; state: 'ready' | 'failed' } | null>(null)
+  useEffect(() => {
+    let live = true
+    loadSamples().then(
+      (tiles) => live && setLoaded({ tiles, state: 'ready' }),
+      () => live && setLoaded({ tiles: grey, state: 'failed' }),
+    )
+    return () => {
+      live = false
+    }
+  }, [grey])
+  return loaded ?? { tiles: grey, state: 'loading' }
 }
 
 function Stepper({ label, value, min, max, onChange, testId }: { label: string; value: number; min: number; max: number; onChange(v: number): void; testId: string }) {
@@ -56,7 +82,11 @@ export function TemplateBrowserScreen() {
   const [slides, setSlides] = useState(4)
   const [count, setCount] = useState(10)
   const [filter, setFilter] = useState<Style | 'all'>('all')
-  const assets = useMemo(() => assetsOf(placeholderPhotos()), [])
+  const samples = useSamples()
+  const assets = useMemo(
+    () => assetsOf(new Map(Array.from({ length: MAX_PHOTOS }, (_, i) => [placeholderId(i), samples.tiles[i % samples.tiles.length]]))),
+    [samples.tiles],
+  )
   const [creating, setCreating] = useState(false)
   const base = useMemo(() => createProject({ format, slides }), [format, slides])
   const options = useMemo(() => listTemplates(count, slides, format), [count, slides, format])
@@ -114,8 +144,8 @@ export function TemplateBrowserScreen() {
             </button>
           ))}
         </div>
-        <p className="tpl-count">{shown.length} layouts</p>
-        <div className="tpl-grid">
+        <p className="tpl-count">{shown.length} layouts{samples.state === 'ready' ? ' · shown with sample photos' : ''}</p>
+        <div className="tpl-grid" data-testid="tpl-grid" data-samples={samples.state}>
           {shown.map((o) => (
             <button key={o.id} className="tpl tpl--card" data-testid={`tb-${o.id}`} disabled={creating} onClick={() => void start(o)}>
               <TemplateThumb option={o} doc={base} photoIds={ids} assets={assets} width={326} />

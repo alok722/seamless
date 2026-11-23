@@ -112,3 +112,20 @@ test('panel query is cleared after opening', async ({ page }) => {
   await expect(page).not.toHaveURL(/panel=/)
   await expect(page.getByTestId('templates-panel')).toBeVisible()
 })
+
+test('template browser thumbnails use sample photos', async ({ page }) => {
+  await page.goto('/templates')
+  const canvas = page.locator('[data-testid^="tb-"][data-testid*=":"]').first().locator('canvas')
+  await expect(page.getByTestId('tpl-grid')).toHaveAttribute('data-samples', 'ready')
+  await expect(canvas).toBeVisible()
+  await expect
+    .poll(() =>
+      canvas.evaluate((c: HTMLCanvasElement) => {
+        const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data
+        const seen = new Set<number>()
+        for (let i = 0; i < d.length; i += 16) seen.add((d[i] >> 4) * 256 + (d[i + 1] >> 4) * 16 + (d[i + 2] >> 4))
+        return seen.size
+      }),
+    )
+    .toBeGreaterThan(40)
+})

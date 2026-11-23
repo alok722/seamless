@@ -1,4 +1,4 @@
-import { ChevronLeft, Download, Redo2, Undo2, ZoomIn, ZoomOut } from 'lucide-react'
+import { ChevronLeft, Download, Redo2, Smartphone, Undo2, ZoomIn, ZoomOut } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'wouter'
 import { contentBounds, useEditor, useEditorContext, useViewport } from './editorContext'
@@ -34,7 +34,7 @@ function NameField() {
   )
 }
 
-export function TopBar({ onExport, inert }: { onExport(): void; inert?: boolean }) {
+export function TopBar({ onExport, onPreview, inert }: { onExport(): void; onPreview(): void; inert?: boolean }) {
   const { store, viewport } = useEditorContext()
   const canUndo = useEditor((s) => s.canUndo)
   const canRedo = useEditor((s) => s.canRedo)
@@ -73,6 +73,9 @@ export function TopBar({ onExport, inert }: { onExport(): void; inert?: boolean 
       <div className="topbar__spacer" />
       <SaveIndicator />
       <ThemeToggle />
+      <button className="btn" data-testid="preview-open" onClick={onPreview} title="Preview on a phone">
+        <Smartphone size={16} strokeWidth={1.75} /> Preview
+      </button>
       <button className="btn btn--primary" data-testid="export-open" onClick={onExport}>
         <Download size={16} strokeWidth={1.75} /> Export ZIP
       </button>

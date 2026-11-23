@@ -19,6 +19,7 @@ import { EditorContext, type EditorContextValue } from './editorContext'
 import { ExportDialog } from './ExportDialog'
 import { LeftRail, type PanelKey } from './LeftRail'
 import { PhotosPanel } from './PhotosPanel'
+import { PreviewDialog } from './PreviewDialog'
 import { PropertiesPanel } from './PropertiesPanel'
 import { TemplatesPanel } from './TemplatesPanel'
 import { SlideControls } from './SlideControls'
@@ -55,6 +56,8 @@ function EditorLoaded({ initialDoc, initialPhotos }: { initialDoc: ProjectDoc; i
   const [hidden, setHidden] = useState<Set<string>>(() => new Set())
   const hiddenRef = useRef(new Set<string>())
   const [exporting, setExporting] = useState(false)
+  const [previewing, setPreviewing] = useState(false)
+  const modal = exporting || previewing
   const images = usePhotoImages(photos)
   const imagesRef = useRef(images)
   const thumbDone = useRef(false)
@@ -108,7 +111,7 @@ function EditorLoaded({ initialDoc, initialPhotos }: { initialDoc: ProjectDoc; i
     }
   }, [store, viewport])
 
-  useShortcuts(store, viewport, !exporting)
+  useShortcuts(store, viewport, !modal)
 
   const pickInput = useRef<HTMLInputElement>(null)
   const pickTarget = useRef<string | null>(null)
@@ -151,8 +154,8 @@ function EditorLoaded({ initialDoc, initialPhotos }: { initialDoc: ProjectDoc; i
   return (
     <EditorContext.Provider value={ctx}>
       <div className="editor">
-        <TopBar onExport={() => setExporting(true)} inert={exporting} />
-        <div className="editor__body" inert={exporting}>
+        <TopBar onExport={() => setExporting(true)} onPreview={() => setPreviewing(true)} inert={modal} />
+        <div className="editor__body" inert={modal}>
           <LeftRail open={panel} onToggle={(k) => setPanel((p) => (p === k ? null : k))} />
           {panel === 'templates' && <TemplatesPanel />}
           {panel === 'photos' && <PhotosPanel />}
@@ -181,6 +184,7 @@ function EditorLoaded({ initialDoc, initialPhotos }: { initialDoc: ProjectDoc; i
           }}
         />
         {exporting && <ExportDialog onClose={() => setExporting(false)} />}
+        {previewing && <PreviewDialog onClose={() => setPreviewing(false)} />}
       </div>
     </EditorContext.Provider>
   )

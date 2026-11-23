@@ -2,7 +2,7 @@
 node_modules/
 dist/
 dev-dist/
-samples/
+/samples/
 .superpowers/
 test-results/
 playwright-report/
