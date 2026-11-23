@@ -3,6 +3,7 @@ import { useRef, useState } from 'react'
 import { useLocation } from 'wouter'
 import { createProject } from '../../model/project'
 import { useNotices } from '../notices'
+import { usePersistence } from '../persistence'
 import { listProjects, saveProject } from '../../storage/projectsRepo'
 import { NewProjectButtons } from './NewProjectButtons'
 import { ProjectCard } from './ProjectCard'
@@ -14,6 +15,7 @@ export function HomeScreen() {
   const [busy, setBusy] = useState(false)
   const [dragging, setDragging] = useState(false)
   const depth = useRef(0)
+  const persisted = usePersistence((s) => s.persisted)
 
   const startWithFiles = async (files: File[]) => {
     setBusy(true)
@@ -58,6 +60,11 @@ export function HomeScreen() {
         <h1>Seamless</h1>
         <NewProjectButtons busy={busy} onFiles={(f) => void startWithFiles(f)} onBlank={() => void startBlank()} />
       </header>
+      {persisted === false && (
+        <p className="home__hint" data-testid="install-hint">
+          Install the app (⊕ in Chrome's address bar) so your projects are protected from browser cleanup.
+        </p>
+      )}
       {projects && projects.length === 0 && <p className="home__empty">No projects yet. Drop photos here to start.</p>}
       <div className="home__grid">
         {projects?.map((p) => (

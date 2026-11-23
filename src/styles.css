@@ -538,3 +538,11 @@ a {
   margin-left: 0;
   width: 100%;
 }
+
+.home__hint {
+  margin: -12px 0 20px;
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+  color: #4a3fb3;
+}
