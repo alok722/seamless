@@ -91,8 +91,8 @@ const bigNumber: Idea = {
     ],
     decorations: [
       g.text('handwritten', 'happy birthday', 0.08, 0.04, 0.84, { fontFamily: 'Pacifico', fontSize: 96, color: '#FFF4E0', shadow: { color: 'rgba(26,11,46,0.3)', blur: 12, offsetX: 0, offsetY: 5 } }),
-      g.text('headline', '2', 0.28, 0.1, 0.7, { fontSize: 1300, align: 'right', color: 'rgba(0,0,0,0)', lineHeight: 1, shadow: null, stroke: { color: '#FFF4E0', width: 10 } }),
-      g.text('headline', '5', 1.0, 0.1, 0.7, { fontSize: 1300, align: 'left', color: '#FFF4E0', lineHeight: 1, shadow: { color: 'rgba(26,11,46,0.25)', blur: 30, offsetX: 0, offsetY: 12 } }),
+      g.text('headline', '2', 0.28, 0.1, 0.7, { fontSize: 600, align: 'right', color: 'rgba(0,0,0,0)', lineHeight: 1, shadow: null, stroke: { color: '#FFF4E0', width: 10 } }),
+      g.text('headline', '5', 1.0, 0.1, 0.7, { fontSize: 600, align: 'left', color: '#FFF4E0', lineHeight: 1, shadow: { color: 'rgba(26,11,46,0.25)', blur: 30, offsetX: 0, offsetY: 12 } }),
       g.text('caption', 'another lap around the sun', 1.06, 0.585, 0.6, { fontFamily: 'Poppins', fontSize: 36, fontWeight: 700, color: '#FFF4E0', pill: { color: '#1A0B2E', padding: 18 } }),
       g.text('headline', 'MAKE A\nWISH', 3.06, 0.07, 0.88, { fontSize: 220, color: '#FFF4E0', shadow: { color: 'rgba(26,11,46,0.3)', blur: 0, offsetX: 8, offsetY: 8 } }),
       g.sticker('balloon', 2.86, 0.02, 0.3, -8),

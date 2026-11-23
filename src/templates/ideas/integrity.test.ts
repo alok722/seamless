@@ -33,6 +33,7 @@ describe.each(IDEAS.map((d) => [`${d.occasion}/${d.id}`, d] as const))('%s', (_,
     expect(layout.slots).toHaveLength(d.slots)
     expect(d.samples.length).toBeGreaterThanOrEqual(d.slots)
     expect(d.samples.filter((p) => !existsSync(sampleFile(p)))).toEqual([])
+    expect(d.samples.filter((p, i) => d.samples.indexOf(p) !== i)).toEqual([])
   })
 
   test('uses only shipped stickers, fonts and library backgrounds', () => {

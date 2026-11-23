@@ -13,10 +13,14 @@ import { BrandMark } from '../BrandMark'
 import { useNotices } from '../notices'
 import { loadSamples } from '../samples'
 import { useTitle } from '../useTitle'
+import { IdeaGallery } from './IdeaGallery'
 import { TemplateThumb } from './TemplateThumb'
+import { TEMPLATE_KINDS } from './templateKind'
+import { TemplateTabs } from './TemplateTabs'
 import { TagChips } from './TagChips'
 import { ThemeChips } from './ThemeChips'
 import { isShown, type Look } from './themeFilter'
+import { useStoredChoice } from './useStoredChoice'
 
 const MAX_PHOTOS = 40
 const placeholderId = (i: number) => `placeholder-${i}`
@@ -77,6 +81,7 @@ export function TemplateBrowserScreen() {
   const [filter, setFilter] = useState<TemplateOption['family'] | 'all'>('all')
   const [look, setLook] = useState<Look>('all')
   const [tag, setTag] = useState<string | null>(null)
+  const [kind, setKind] = useStoredChoice('seamless.templateKind', TEMPLATE_KINDS, 'design')
   const samples = useSamples()
   const assets = useMemo(
     () => assetsOf(new Map(Array.from({ length: MAX_PHOTOS }, (_, i) => [placeholderId(i), samples.tiles[i % samples.tiles.length]]))),
@@ -91,7 +96,7 @@ export function TemplateBrowserScreen() {
   const start = async (option: TemplateOption) => {
     if (creating) return
     setCreating(true)
-    const doc = applyTemplate(createProject({ format, slides }), option, [])
+    const doc = applyTemplate(createProject({ format, slides: option.slides ?? slides }), option, [])
     try {
       await saveProject(doc)
       navigate(`/p/${doc.id}?panel=photos`)
@@ -118,8 +123,11 @@ export function TemplateBrowserScreen() {
         <div className="compose__head">
           <div>
             <h1 className="compose__title">Templates</h1>
-            <p className="compose__sub">Pick a layout, then fill its frames with your photos.</p>
+            <p className="compose__sub">{kind === 'design' ? 'Pick a design, then swap in your photos. Text and stickers stay editable.' : 'Pick a layout, then fill its frames with your photos.'}</p>
           </div>
+        </div>
+        <div className="tpl-kind">
+          <TemplateTabs value={kind} onChange={setKind} testPrefix="tb" wide />
         </div>
         <div className="tpl-controls">
           <div className="segmented" role="radiogroup" aria-label="Slide format">
@@ -129,26 +137,36 @@ export function TemplateBrowserScreen() {
               </button>
             ))}
           </div>
-          <Stepper label="Slides" value={slides} min={1} max={MAX_SLIDES} onChange={setSlides} testId="tb-slides" />
-          <Stepper label="Photos" value={count} min={1} max={MAX_PHOTOS} onChange={setCount} testId="tb-photos" />
+          {kind === 'classic' && (
+            <>
+              <Stepper label="Slides" value={slides} min={1} max={MAX_SLIDES} onChange={setSlides} testId="tb-slides" />
+              <Stepper label="Photos" value={count} min={1} max={MAX_PHOTOS} onChange={setCount} testId="tb-photos" />
+            </>
+          )}
         </div>
-        <div className="chips" role="group" aria-label="Filter templates">
-          {(['all', 'designed', ...FAMILIES.map((f) => f.id)] as const).map((key) => (
-            <button key={key} className="chip" data-testid={`tb-filter-${key}`} aria-pressed={filter === key} onClick={() => setFilter(key)}>
-              {familyName(key)}
-            </button>
-          ))}
-        </div>
-        {filter === 'designed' ? <TagChips value={tag} onChange={setTag} testPrefix="tb-tag" /> : <ThemeChips value={look} onChange={setLook} testPrefix="tb-theme" />}
-        <p className="tpl-count">{shown.length} layouts{samples.state === 'ready' ? ' · shown with sample photos' : ''}</p>
-        <div className="tpl-grid" data-testid="tpl-grid" data-samples={samples.state}>
-          {shown.map((o) => (
-            <button key={o.id} className="tpl tpl--card" data-testid={`tb-${o.id}`} disabled={creating} onClick={() => void start(o)}>
-              <TemplateThumb option={o} doc={base} photoIds={ids} assets={assets} width={326} />
-              <span className="tpl__name">{o.name}</span>
-            </button>
-          ))}
-        </div>
+        {kind === 'design' ? (
+          <IdeaGallery format={format} onPick={(o) => void start(o)} testPrefix="tb-idea" wide disabled={creating} />
+        ) : (
+          <>
+            <div className="chips" role="group" aria-label="Filter templates">
+              {(['all', 'designed', ...FAMILIES.map((f) => f.id)] as const).map((key) => (
+                <button key={key} className="chip" data-testid={`tb-filter-${key}`} aria-pressed={filter === key} onClick={() => setFilter(key)}>
+                  {familyName(key)}
+                </button>
+              ))}
+            </div>
+            {filter === 'designed' ? <TagChips value={tag} onChange={setTag} testPrefix="tb-tag" /> : <ThemeChips value={look} onChange={setLook} testPrefix="tb-theme" />}
+            <p className="tpl-count">{shown.length} layouts{samples.state === 'ready' ? ' · shown with sample photos' : ''}</p>
+            <div className="tpl-grid" data-testid="tpl-grid" data-samples={samples.state}>
+              {shown.map((o) => (
+                <button key={o.id} className="tpl tpl--card" data-testid={`tb-${o.id}`} disabled={creating} onClick={() => void start(o)}>
+                  <TemplateThumb option={o} doc={base} photoIds={ids} assets={assets} width={326} />
+                  <span className="tpl__name">{o.name}</span>
+                </button>
+              ))}
+            </div>
+          </>
+        )}
       </main>
     </div>
   )

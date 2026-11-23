@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { exportPng, itemCenterOnScreen, newProjectWith, resetDb, selectItem, state } from './helpers'
+import { exportPng, itemCenterOnScreen, newProjectWith, resetDb, selectItem, state, classicTemplates } from './helpers'
 
 const ten = Array.from({ length: 10 }, () => 'tests/fixtures/gradient.jpg')
 
@@ -14,6 +14,7 @@ const where = (d: Doc) => d.items.map((i) => `${i.id}@${Math.round(i.x)},${Math.
 
 async function themedTenOnFour(page: Page) {
   await newProjectWith(page, ten)
+  await classicTemplates(page)
   await page.getByTestId('tpl-theme-minimal').click()
   await page.locator('[data-testid^="tpl-grid:"][data-testid$="@minimal"]').first().click()
   await expect.poll(async () => (await doc(page)).templateRef?.templateId).toMatch(/^grid:\d+@minimal$/)
@@ -69,6 +70,7 @@ test('a saved template fills 7 photos into a 10 slot layout in a new project', a
   await page.getByTestId('tpl-save-open').click()
   await page.getByTestId('tpl-save-name').fill('Ten grid')
   await page.getByTestId('tpl-save-go').click()
+  await classicTemplates(page)
   await expect(page.getByTestId('tpl-filter-mine')).toHaveAttribute('aria-pressed', 'true')
   await expect(page.locator('[data-testid^="tpl-user:"]')).toHaveCount(1)
 
@@ -91,6 +93,7 @@ test('a saved template fills 7 photos into a 10 slot layout in a new project', a
 
 test('dragging the third photo snaps its gap to the first gap and shows both gaps', async ({ page }) => {
   await newProjectWith(page, ten.slice(0, 3))
+  await classicTemplates(page)
   await page.getByTestId('tpl-filter-film').click()
   await page.getByTestId('tpl-film:0').click()
   await expect.poll(async () => (await doc(page)).templateRef?.templateId).toBe('film:0')

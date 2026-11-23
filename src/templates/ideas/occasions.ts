@@ -17,6 +17,7 @@ export const OCCASIONS = [
   { id: 'concert', name: 'Concert' },
   { id: 'year-recap', name: 'Year recap' },
   { id: 'valentines', name: "Valentine's" },
+  { id: 'romantic', name: 'Romantic' },
   { id: 'halloween', name: 'Halloween' },
   { id: 'city-break', name: 'City break' },
   { id: 'hiking', name: 'Outdoors' },
@@ -24,3 +25,13 @@ export const OCCASIONS = [
 ] as const
 
 export type Occasion = (typeof OCCASIONS)[number]['id']
+
+const COLLECTIONS: Record<string, readonly string[]> = { love: ['romantic', 'valentines', 'anniversary', 'wedding'] }
+
+export const OCCASION_FILTERS = [{ id: 'all', name: 'All' }, { id: 'love', name: 'Love' }, ...OCCASIONS] as const
+
+export type OccasionFilter = (typeof OCCASION_FILTERS)[number]['id']
+
+export function inOccasion(occasion: string, filter: string): boolean {
+  return filter === 'all' || occasion === filter || !!COLLECTIONS[filter]?.includes(occasion)
+}

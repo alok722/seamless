@@ -1,7 +1,7 @@
 import { unzipSync } from 'fflate'
 import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
-import { itemCenterOnScreen, newProjectWith, resetDb, state } from './helpers'
+import { itemCenterOnScreen, newProjectWith, resetDb, state, classicTemplates } from './helpers'
 
 test.beforeEach(async ({ page }) => {
   await resetDb(page)
@@ -54,6 +54,7 @@ test('travel dump end to end', async ({ page }) => {
   test.setTimeout(90_000)
   await newProjectWith(page, samples(10))
   expect((await doc(page)).slides).toBe(4)
+  await classicTemplates(page)
   await page.getByTestId('tpl-filter-panorama').click()
   await page.getByTestId('tpl-panorama:0').click()
   await expect.poll(async () => (await doc(page)).templateRef?.templateId).toBe('panorama:0')
@@ -94,6 +95,7 @@ test('party dump end to end', async ({ page }) => {
   test.setTimeout(90_000)
   await newProjectWith(page, samples(15))
   expect((await doc(page)).slides).toBe(6)
+  await classicTemplates(page)
   await page.getByTestId('tpl-filter-scattered').click()
   await page.locator('[data-testid^="tpl-scattered:"]').first().click()
   await expect.poll(async () => (await doc(page)).templateRef?.templateId).toMatch(/^scattered:/)

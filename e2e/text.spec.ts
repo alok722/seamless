@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { itemCenterOnScreen, itemCornerOnScreen, newProjectWith, resetDb, state } from './helpers'
+import { itemCenterOnScreen, itemCornerOnScreen, newProjectWith, resetDb, state, classicTemplates } from './helpers'
 
 test.beforeEach(async ({ page }) => {
   await resetDb(page)
@@ -97,6 +97,7 @@ test('text survives template switch', async ({ page }) => {
   await newProjectWith(page, Array.from({ length: 10 }, () => 'tests/fixtures/gradient.jpg'))
   await addHeading(page)
   await page.getByTestId('rail-templates').click()
+  await classicTemplates(page)
   await page.getByTestId('tpl-grid:0').click()
   await expect.poll(async () => (await doc(page)).templateRef?.templateId).toBe('grid:0')
   const items = (await doc(page)).items

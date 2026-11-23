@@ -1,7 +1,7 @@
 import { unzipSync } from 'fflate'
 import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
-import { newProjectWith, resetDb, state } from './helpers'
+import { newProjectWith, resetDb, state, classicTemplates } from './helpers'
 
 test.beforeEach(async ({ page }) => {
   await resetDb(page)
@@ -15,6 +15,7 @@ const doc = async (page: Page) => (await state(page)).doc as unknown as Doc
 
 async function pickThemed(page: Page, family: string, theme: string) {
   if (!(await page.getByTestId('templates-panel').isVisible())) await page.getByTestId('rail-templates').click()
+  await classicTemplates(page)
   await page.getByTestId(`tpl-filter-${family}`).click()
   await page.getByTestId(`tpl-theme-${theme}`).click()
   const first = page.locator(`[data-testid^="tpl-${family}:"][data-testid$="@${theme}"]`).first()

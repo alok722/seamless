@@ -133,3 +133,8 @@ export async function itemCornerOnScreen(page: Page, index: number, corner: 'br'
   const cy = corner === 'br' ? it.y + it.height : it.y
   return { x: box.x + vp.x + cx * vp.scale, y: box.y + vp.y + cy * vp.scale }
 }
+
+export async function classicTemplates(page: Page) {
+  if (!(await page.getByTestId('templates-panel').isVisible())) await page.getByTestId('rail-templates').click()
+  await page.getByTestId('tpl-tab-classic').click()
+}

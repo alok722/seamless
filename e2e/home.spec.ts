@@ -79,8 +79,17 @@ test('rename, duplicate, delete', async ({ page }) => {
   await expect(page.getByText('Goa', { exact: true })).toBeVisible()
   await page.getByTestId('card-duplicate').first().click()
   await expect(page.getByText('Goa copy')).toBeVisible()
-  page.once('dialog', (d) => d.accept())
+  page.on('dialog', (d) => {
+    throw new Error(`native ${d.type()} dialog shown`)
+  })
   await page.getByTestId('card-delete').first().click()
+  const dialog = page.getByRole('alertdialog')
+  await expect(dialog).toContainText('Goa copy')
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await expect(dialog).toBeHidden()
+  await expect(page.getByTestId('project-card')).toHaveCount(2)
+  await page.getByTestId('card-delete').first().click()
+  await page.getByTestId('confirm-delete').click()
   await expect(page.getByTestId('project-card')).toHaveCount(1)
 })
 
@@ -175,4 +184,57 @@ test('credits list the bundled third-party assets', async ({ page }) => {
   for (const name of ['Twemoji', 'Fluent Emoji', 'Phosphor', 'Inter']) await expect(dialog).toContainText(name)
   await page.keyboard.press('Escape')
   await expect(dialog).toBeHidden()
+})
+
+for (const scheme of ['light', 'dark'] as const)
+  test(`the delete confirm button stays readable on hover in ${scheme} theme`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme })
+    await page.getByTestId('new-blank').click()
+    await expect(page).toHaveURL(/\/p\//)
+    await page.goto('/')
+    await page.getByTestId('card-delete').first().click()
+    const button = page.getByTestId('confirm-delete')
+    const contrast = () =>
+      button.evaluate((el) => {
+        const rgb = (c: string) => c.match(/[\d.]+/g)!.slice(0, 3).map(Number)
+        const lum = (c: string) => {
+          const [r, g, b] = rgb(c).map((v) => {
+            const s = v / 255
+            return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
+          })
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b
+        }
+        const st = getComputedStyle(el)
+        const [a, b] = [lum(st.color), lum(st.backgroundColor)].sort((x, y) => y - x)
+        return (a + 0.05) / (b + 0.05)
+      })
+    expect(await contrast()).toBeGreaterThanOrEqual(4.5)
+    await button.hover()
+    await expect.poll(contrast).toBeGreaterThanOrEqual(4.5)
+  })
+
+test('backup and import explain themselves on hover', async ({ page }) => {
+  await page.getByTestId('new-blank').click()
+  await expect(page).toHaveURL(/\/p\//)
+  await page.goto('/')
+  const tip = (testId: string) =>
+    page.getByTestId(testId).evaluate((el) => {
+      const after = getComputedStyle(el, '::after')
+      return { text: after.content, shown: Number(after.opacity) > 0.9 }
+    })
+  for (const [testId, words] of [
+    ['card-backup', 'Download'],
+    ['import-backup', 'Open'],
+  ] as const) {
+    expect((await tip(testId)).shown).toBe(false)
+    await page.getByTestId(testId).hover()
+    await expect.poll(async () => (await tip(testId)).shown).toBe(true)
+    expect((await tip(testId)).text).toContain(words)
+    expect((await tip(testId)).text).toContain('.seamless')
+  }
+  const clipped = await page.getByTestId('card-backup').evaluate((el) => {
+    for (let e = el.parentElement; e; e = e.parentElement) if (['hidden', 'clip'].includes(getComputedStyle(e).overflowX)) return e.className
+    return null
+  })
+  expect(clipped).toBeNull()
 })

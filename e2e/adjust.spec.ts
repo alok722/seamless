@@ -1,7 +1,7 @@
 import { unzipSync } from 'fflate'
 import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
-import { newProjectWith, resetDb, selectItem, state } from './helpers'
+import { newProjectWith, resetDb, selectItem, state, classicTemplates } from './helpers'
 
 test.beforeEach(async ({ page }) => {
   await resetDb(page)
@@ -114,6 +114,7 @@ test('a template switch keeps a photo preset', async ({ page }) => {
   const photoId = (await photos(page))[0].photoId
   await page.getByTestId('adjust-preset-vivid').click()
   await expect.poll(async () => (await photos(page))[0].filter).toBe('vivid')
+  await classicTemplates(page)
   await page.getByTestId('tpl-filter-grid').click()
   await page.locator('[data-testid^="tpl-grid:"]').first().click()
   await expect.poll(async () => ((await state(page)).doc as unknown as { templateRef: { templateId: string } | null }).templateRef?.templateId).toMatch(/^grid:/)

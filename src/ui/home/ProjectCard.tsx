@@ -10,6 +10,7 @@ import { BlobImage } from '../BlobImage'
 import { useNotices } from '../notices'
 import { deleteProject, duplicateProject, getThumb, renameProject } from '../../storage/projectsRepo'
 import { editedAgo } from './time'
+import { ConfirmDialog } from '../ConfirmDialog'
 
 function StripPreview({ project, thumb }: { project: ProjectDoc; thumb: Blob | undefined }) {
   const ratio = `${project.slides * SLIDE_WIDTH} / ${FORMATS[project.format].height}`
@@ -26,6 +27,7 @@ function StripPreview({ project, thumb }: { project: ProjectDoc; thumb: Blob | u
 export function ProjectCard({ project }: { project: ProjectDoc }) {
   const thumb = useLiveQuery(() => getThumb(project.id), [project.id, project.modifiedAt])
   const [renaming, setRenaming] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   const cancelled = useRef(false)
 
   const rename = async (name: string) => {
@@ -77,7 +79,9 @@ export function ProjectCard({ project }: { project: ProjectDoc }) {
             className="btn btn--ghost btn--icon"
             data-testid="card-backup"
             aria-label="Back up"
-            title="Back up to a file"
+            data-tip-align="end-above"
+            data-tip="Download this project, photos included, as one .seamless file. Keep it safe or move it to another device."
+            aria-description="Download this project, photos included, as one .seamless file. Keep it safe or move it to another device."
             onClick={() =>
               exportBackup(project.id)
                 .then((blob) => downloadBlob(blob, backupFileName(project.name)))
@@ -104,14 +108,25 @@ export function ProjectCard({ project }: { project: ProjectDoc }) {
             data-testid="card-delete"
             aria-label="Delete"
             title="Delete"
-            onClick={() => {
-              if (window.confirm(`Delete "${project.name}"? This cannot be undone.`)) void deleteProject(project.id)
-            }}
+            onClick={() => setDeleting(true)}
           >
             <Trash2 size={16} strokeWidth={1.75} />
           </button>
         </div>
       </div>
+      {deleting && (
+        <ConfirmDialog
+          title="Delete project?"
+          message={`"${project.name}" and its photos will be removed from this browser. This cannot be undone.`}
+          confirmLabel="Delete"
+          testId="confirm-delete"
+          onCancel={() => setDeleting(false)}
+          onConfirm={() => {
+            setDeleting(false)
+            deleteProject(project.id).catch((err: unknown) => useNotices.getState().push(`Could not delete project: ${err instanceof Error ? err.message : String(err)}`))
+          }}
+        />
+      )}
     </article>
   )
 }

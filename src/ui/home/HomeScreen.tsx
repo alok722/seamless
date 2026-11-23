@@ -132,7 +132,7 @@ export function HomeScreen() {
             <Link href="/templates" className="topnav__link">
               Templates
             </Link>
-            <button className="topnav__link" data-testid="import-backup" disabled={restoring} onClick={() => backupInput.current?.click()}>
+            <button className="topnav__link" data-testid="import-backup" data-tip="Open a .seamless backup file as a new project, from this or another device." data-tip-align="end" aria-description="Open a .seamless backup file as a new project, from this or another device." disabled={restoring} onClick={() => backupInput.current?.click()}>
               <ArchiveRestore size={15} strokeWidth={2} aria-hidden="true" /> {restoring ? 'Importing…' : 'Import backup'}
             </button>
             <input ref={backupInput} type="file" accept={BACKUP_ACCEPT} hidden data-testid="import-backup-input" onChange={(e) => void restore(e)} />

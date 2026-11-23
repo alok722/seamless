@@ -10,10 +10,14 @@ import { templatePhotos } from '../../templates/apply'
 import { familyName, FAMILIES, listDesigned, listTemplates, templateById, userTemplateOptions } from '../../templates/catalog'
 import type { SlotRect, TemplateOption } from '../../templates/types'
 import { deleteUserTemplate, listUserTemplates, saveUserTemplate } from '../../templates/user'
+import { IdeaGallery } from '../templates/IdeaGallery'
 import { TagChips } from '../templates/TagChips'
+import { TEMPLATE_KINDS } from '../templates/templateKind'
+import { TemplateTabs } from '../templates/TemplateTabs'
 import { TemplateThumb } from '../templates/TemplateThumb'
 import { ThemeChips } from '../templates/ThemeChips'
 import { isShown, type Look } from '../templates/themeFilter'
+import { useStoredChoice } from '../templates/useStoredChoice'
 import { useEditor, useEditorContext } from './editorContext'
 
 const THUMB_WIDTH = 260
@@ -89,6 +93,7 @@ export function TemplatesPanel() {
   const [look, setLook] = useState<Look>('all')
   const [tag, setTag] = useState<string | null>(null)
   const [naming, setNaming] = useState<string | null>(null)
+  const [kind, setKind] = useStoredChoice('seamless.templateKind', TEMPLATE_KINDS, 'design')
   const saved = useLiveQuery(listUserTemplates)
   const mine = useMemo(() => userTemplateOptions(saved ?? [], slides, format), [saved, slides, format])
 
@@ -113,6 +118,7 @@ export function TemplatesPanel() {
     if (naming === null) return
     await saveUserTemplate(store.getState().doc, naming)
     setNaming(null)
+    setKind('classic')
     setFilter('mine')
   }
 
@@ -161,40 +167,52 @@ export function TemplatesPanel() {
           </button>
         </form>
       )}
-      <p className="panel__hint">
-        {liveIds.length} photo{liveIds.length === 1 ? '' : 's'} · {slides} slide{slides === 1 ? '' : 's'} · {FORMATS[format].label}
-      </p>
-      <div className="chips" role="group" aria-label="Filter templates">
-        {(['all', 'mine', 'designed', ...FAMILIES.map((f) => f.id)] as const).map((key) => (
-          <button key={key} className="chip" data-testid={`tpl-filter-${key}`} aria-pressed={filter === key} onClick={() => setFilter(key)}>
-            {familyName(key)}
-          </button>
-        ))}
-      </div>
-      {filter === 'designed' ? (
-        <TagChips value={tag} onChange={setTag} testPrefix="tpl-tag" />
+      <TemplateTabs value={kind} onChange={setKind} testPrefix="tpl" />
+      {kind === 'design' ? (
+        <>
+          <p className="panel__hint">
+            Each design sets its own slides and text. Your {liveIds.length} photo{liveIds.length === 1 ? '' : 's'} fill its frames in order.
+          </p>
+          <IdeaGallery format={format} activeId={templateId} onPick={(o) => store.getState().applyTemplate(o, liveIds)} testPrefix="idea" />
+        </>
       ) : (
-        filter !== 'mine' && <ThemeChips value={look} onChange={setLook} testPrefix="tpl-theme" />
-      )}
-      {filter === 'mine' && shown.length === 0 && (
-        <p className="panel__hint">
-          No saved templates for {slides} slide{slides === 1 ? '' : 's'} in {FORMATS[format].label}. Use Save as template to keep this layout.
-        </p>
-      )}
-      <div className="tpl-list">
-        {shown.map((o) =>
-          o.family === 'mine' ? (
-            <div key={o.id} className="tpl-mine">
-              {thumb(o)}
-              <button className="my-sticker__delete" data-testid={`tpl-delete-${o.id}`} aria-label={`Delete ${o.name}`} title="Delete template" onClick={() => void deleteUserTemplate(o.id)}>
-                <X size={12} strokeWidth={2} />
+        <>
+          <p className="panel__hint">
+            {liveIds.length} photo{liveIds.length === 1 ? '' : 's'} · {slides} slide{slides === 1 ? '' : 's'} · {FORMATS[format].label}
+          </p>
+          <div className="chips" role="group" aria-label="Filter templates">
+            {(['all', 'mine', 'designed', ...FAMILIES.map((f) => f.id)] as const).map((key) => (
+              <button key={key} className="chip" data-testid={`tpl-filter-${key}`} aria-pressed={filter === key} onClick={() => setFilter(key)}>
+                {familyName(key)}
               </button>
-            </div>
+            ))}
+          </div>
+          {filter === 'designed' ? (
+            <TagChips value={tag} onChange={setTag} testPrefix="tpl-tag" />
           ) : (
-            thumb(o)
-          ),
-        )}
-      </div>
+            filter !== 'mine' && <ThemeChips value={look} onChange={setLook} testPrefix="tpl-theme" />
+          )}
+          {filter === 'mine' && shown.length === 0 && (
+            <p className="panel__hint">
+              No saved templates for {slides} slide{slides === 1 ? '' : 's'} in {FORMATS[format].label}. Use Save as template to keep this layout.
+            </p>
+          )}
+          <div className="tpl-list">
+            {shown.map((o) =>
+              o.family === 'mine' ? (
+                <div key={o.id} className="tpl-mine">
+                  {thumb(o)}
+                  <button className="my-sticker__delete" data-testid={`tpl-delete-${o.id}`} aria-label={`Delete ${o.name}`} title="Delete template" onClick={() => void deleteUserTemplate(o.id)}>
+                    <X size={12} strokeWidth={2} />
+                  </button>
+                </div>
+              ) : (
+                thumb(o)
+              ),
+            )}
+          </div>
+        </>
+      )}
     </aside>
   )
 }

@@ -18,6 +18,8 @@ import { IDEAS as fitness } from './themes/fitness'
 import { IDEAS as concert } from './themes/concert'
 import { IDEAS as yearRecap } from './themes/year-recap'
 import { IDEAS as valentines } from './themes/valentines'
+import { IDEAS as romantic } from './themes/romantic'
+import { IDEAS as romanticNights } from './themes/romantic-nights'
 import { IDEAS as halloween } from './themes/halloween'
 import { IDEAS as cityBreak } from './themes/city-break'
 import { IDEAS as hiking } from './themes/hiking'
@@ -48,6 +50,8 @@ export const IDEAS: Idea[] = [
   ...concert,
   ...yearRecap,
   ...valentines,
+  ...romantic,
+  ...romanticNights,
   ...halloween,
   ...cityBreak,
   ...hiking,

@@ -31,5 +31,6 @@ const shots = await page.evaluate(
 for (const [id, url, err] of shots) {
   if (url) writeFileSync(`${out}/${id}.jpg`, Buffer.from(url.split(',')[1], 'base64'))
   console.log(url ? `ok ${out}/${id}.jpg` : `FAIL ${id} ${err}`)
+  if (!url) process.exitCode = 1
 }
 await browser.close()
