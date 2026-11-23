@@ -5,8 +5,26 @@ test.beforeEach(async ({ page }) => {
   await resetDb(page)
 })
 
-test('empty state', async ({ page }) => {
-  await expect(page.getByText('No projects yet. Drop photos here to start.')).toBeVisible()
+test('home shows the hero drop card', async ({ page }) => {
+  await expect(page.getByText('Create your carousel')).toBeVisible()
+  await expect(page.getByTestId('new-with-photos')).toBeVisible()
+  await expect(page.getByTestId('new-from-template')).toBeVisible()
+  await expect(page.getByTestId('new-blank')).toBeVisible()
+})
+
+test('empty home shows three getting-started tiles', async ({ page }) => {
+  await expect(page.getByTestId('empty-tile')).toHaveCount(3)
+})
+
+test('theme toggle persists across reload', async ({ page }) => {
+  const toggle = page.getByTestId('theme-toggle')
+  for (let i = 0; i < 3; i++) {
+    if ((await page.locator('html').getAttribute('data-theme')) === 'dark') break
+    await toggle.click()
+  }
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  await page.reload()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
 })
 
 test('start with photos creates project with strip layout and opens editor', async ({ page }) => {

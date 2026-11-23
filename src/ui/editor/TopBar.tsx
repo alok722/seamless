@@ -1,6 +1,8 @@
+import { ChevronLeft, Download, Redo2, Undo2, ZoomIn, ZoomOut } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'wouter'
 import { contentBounds, useEditor, useEditorContext, useViewport } from './editorContext'
+import { ThemeToggle } from '../ThemeToggle'
 import { SaveIndicator } from './SaveIndicator'
 
 function NameField() {
@@ -36,21 +38,21 @@ export function TopBar({ onExport, inert }: { onExport(): void; inert?: boolean 
   const scale = useViewport((s) => s.scale)
   return (
     <header className="topbar" inert={inert}>
-      <Link href="/" className="btn btn--ghost">
-        ‹ Projects
+      <Link href="/" className="btn btn--ghost" aria-label="Back to projects">
+        <ChevronLeft size={16} strokeWidth={1.75} /> Projects
       </Link>
       <NameField />
       <div className="topbar__group">
         <button className="btn btn--icon" data-testid="undo" aria-label="Undo" disabled={!canUndo} onClick={() => store.getState().undo()} title="Undo (⌘Z)">
-          ↶
+          <Undo2 size={16} strokeWidth={1.75} />
         </button>
         <button className="btn btn--icon" data-testid="redo" aria-label="Redo" disabled={!canRedo} onClick={() => store.getState().redo()} title="Redo (⇧⌘Z)">
-          ↷
+          <Redo2 size={16} strokeWidth={1.75} />
         </button>
       </div>
       <div className="topbar__group">
         <button className="btn btn--icon" data-testid="zoom-out" aria-label="Zoom out" onClick={() => viewport.getState().zoomCenter(0.8)} title="Zoom out (⌘−)">
-          −
+          <ZoomOut size={16} strokeWidth={1.75} />
         </button>
         <button
           className="btn topbar__zoom"
@@ -61,13 +63,14 @@ export function TopBar({ onExport, inert }: { onExport(): void; inert?: boolean 
           {Math.round(scale * 100)}%
         </button>
         <button className="btn btn--icon" data-testid="zoom-in" aria-label="Zoom in" onClick={() => viewport.getState().zoomCenter(1.25)} title="Zoom in (⌘=)">
-          +
+          <ZoomIn size={16} strokeWidth={1.75} />
         </button>
       </div>
       <div className="topbar__spacer" />
       <SaveIndicator />
+      <ThemeToggle />
       <button className="btn btn--primary" data-testid="export-open" onClick={onExport}>
-        Export ZIP
+        <Download size={16} strokeWidth={1.75} /> Export ZIP
       </button>
     </header>
   )

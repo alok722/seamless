@@ -1,11 +1,14 @@
 import { useLiveQuery } from 'dexie-react-hooks'
+import { GalleryHorizontal } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useLocation } from 'wouter'
 import { createProject } from '../../model/project'
 import { useNotices } from '../notices'
 import { usePersistence } from '../persistence'
 import { listProjects, saveProject } from '../../storage/projectsRepo'
-import { NewProjectButtons } from './NewProjectButtons'
+import { ThemeToggle } from '../ThemeToggle'
+import { EmptyTiles } from './EmptyTiles'
+import { HeroDrop } from './HeroDrop'
 import { ProjectCard } from './ProjectCard'
 import { createProjectFromFiles } from './createFromPhotos'
 
@@ -41,7 +44,7 @@ export function HomeScreen() {
 
   return (
     <div
-      className={`home ${dragging ? 'home--drop' : ''}`}
+      className="home"
       data-testid="home"
       onDragEnter={() => {
         depth.current++
@@ -60,21 +63,43 @@ export function HomeScreen() {
         if (files.length && !busy) void startWithFiles(files)
       }}
     >
-      <header className="home__header">
-        <h1>Seamless</h1>
-        <NewProjectButtons busy={busy} onFiles={(f) => void startWithFiles(f)} onBlank={() => void startBlank()} />
+      <header className="home__bar">
+        <div className="home__brand">
+          <span className="home__mark">
+            <GalleryHorizontal size={18} strokeWidth={1.75} />
+          </span>
+          Seamless
+        </div>
+        <ThemeToggle />
       </header>
-      {persisted === false && (
-        <p className="home__hint" data-testid="install-hint">
-          Install the app (⊕ in Chrome's address bar) so your projects are protected from browser cleanup.
-        </p>
+      <section className="home__hero">
+        <HeroDrop busy={busy} dragging={dragging} onFiles={(f) => void startWithFiles(f)} onBlank={() => void startBlank()} />
+        {persisted === false && (
+          <p className="home__hint" data-testid="install-hint">
+            Install the app (⊕ in Chrome's address bar) so your projects are protected from browser cleanup.
+          </p>
+        )}
+      </section>
+      {projects && (
+        <section className="home__section">
+          {projects.length === 0 ? (
+            <>
+              <h2 className="home__title">Seamless carousels in three steps</h2>
+              <p className="home__lead">Photo dumps that swipe like one continuous panorama. Everything stays on this Mac.</p>
+              <EmptyTiles />
+            </>
+          ) : (
+            <>
+              <h2 className="home__title">Your projects</h2>
+              <div className="home__grid">
+                {projects.map((p) => (
+                  <ProjectCard key={p.id} project={p} />
+                ))}
+              </div>
+            </>
+          )}
+        </section>
       )}
-      {projects && projects.length === 0 && <p className="home__empty">No projects yet. Drop photos here to start.</p>}
-      <div className="home__grid">
-        {projects?.map((p) => (
-          <ProjectCard key={p.id} project={p} />
-        ))}
-      </div>
     </div>
   )
 }

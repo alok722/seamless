@@ -117,6 +117,7 @@ test('add photos from panel and drop file on stage', async ({ page }) => {
 test('unknown project shows not found', async ({ page }) => {
   await page.goto('/p/does-not-exist')
   await expect(page.getByText('Project not found')).toBeVisible()
+  await expect(page.getByText('Project not found')).toHaveCSS('text-align', 'center')
 })
 
 test('corner handle resizes and dragging past the opposite corner never collapses the photo', async ({ page }) => {

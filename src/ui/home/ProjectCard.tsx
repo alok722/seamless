@@ -1,4 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
+import { Copy, Pencil, Trash2 } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Link } from 'wouter'
 import { FORMATS } from '../../model/formats'
@@ -56,24 +57,32 @@ export function ProjectCard({ project }: { project: ProjectDoc }) {
           {project.slides} × {FORMATS[project.format].label} · {edited(project.modifiedAt)}
         </div>
         <div className="card__actions">
-          <button className="btn btn--ghost" data-testid="card-rename" onClick={() => setRenaming(true)}>
-            Rename
+          <button className="btn btn--ghost btn--icon" data-testid="card-rename" aria-label="Rename" title="Rename" onClick={() => setRenaming(true)}>
+            <Pencil size={15} strokeWidth={1.75} />
           </button>
-          <button className="btn btn--ghost" data-testid="card-duplicate" onClick={() =>
+          <button
+            className="btn btn--ghost btn--icon"
+            data-testid="card-duplicate"
+            aria-label="Duplicate"
+            title="Duplicate"
+            onClick={() =>
               duplicateProject(project.id).catch((err: unknown) =>
                 useNotices.getState().push(`Could not duplicate project: ${err instanceof Error ? err.message : String(err)}`),
               )
-            }>
-            Duplicate
+            }
+          >
+            <Copy size={15} strokeWidth={1.75} />
           </button>
           <button
-            className="btn btn--ghost btn--danger"
+            className="btn btn--ghost btn--icon btn--danger"
             data-testid="card-delete"
+            aria-label="Delete"
+            title="Delete"
             onClick={() => {
               if (window.confirm(`Delete "${project.name}"? This cannot be undone.`)) void deleteProject(project.id)
             }}
           >
-            Delete
+            <Trash2 size={15} strokeWidth={1.75} />
           </button>
         </div>
       </div>

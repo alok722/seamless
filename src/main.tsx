@@ -3,7 +3,10 @@ import { createRoot } from 'react-dom/client'
 import './styles.css'
 import App from './App.tsx'
 import { requestPersistentStorage } from './storage/persist'
+import { applyTheme, readTheme } from './theme'
 import { usePersistence } from './ui/persistence'
+
+applyTheme(readTheme())
 
 void requestPersistentStorage().then((granted) => usePersistence.getState().set(granted))
 

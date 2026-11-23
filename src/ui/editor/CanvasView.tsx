@@ -9,6 +9,7 @@ import type { PhotoRecord } from '../../model/types'
 import { contentBounds, PHOTO_DRAG_TYPE, useEditor, useEditorContext, useViewport } from './editorContext'
 import { PhotoNode, type PhotoNodeHandlers } from './PhotoNode'
 import { SlideGuides } from './SlideGuides'
+import { useThemeColors } from '../useThemeColors'
 
 function useSpaceHeld() {
   const [held, setHeld] = useState(false)
@@ -35,6 +36,7 @@ function useSpaceHeld() {
 
 export function CanvasView() {
   const { store, viewport, photos, images, addFiles } = useEditorContext()
+  const colors = useThemeColors()
   const doc = useEditor((s) => s.doc)
   const selectedIds = useEditor((s) => s.selectedIds)
   const vp = useViewport(useShallow((s) => ({ x: s.x, y: s.y, scale: s.scale, width: s.width, height: s.height })))
@@ -177,8 +179,8 @@ export function CanvasView() {
             rotationSnaps={[0, 90, 180, 270]}
             rotationSnapTolerance={4}
             anchorSize={9}
-            borderStroke="#6c5ce7"
-            anchorStroke="#6c5ce7"
+            borderStroke={colors.accent}
+            anchorStroke={colors.accent}
             boundBoxFunc={(oldBox, box) => (Math.abs(box.width) < 10 || Math.abs(box.height) < 10 ? oldBox : box)}
           />
         </Layer>
