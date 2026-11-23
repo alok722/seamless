@@ -1,9 +1,11 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Copy, Pencil, Trash2 } from 'lucide-react'
+import { Archive, Copy, Pencil, Trash2 } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Link } from 'wouter'
+import { downloadBlob } from '../../export/download'
 import { FORMATS, SLIDE_WIDTH } from '../../model/formats'
 import type { ProjectDoc } from '../../model/types'
+import { backupFileName, exportBackup } from '../../storage/backup'
 import { BlobImage } from '../BlobImage'
 import { useNotices } from '../notices'
 import { deleteProject, duplicateProject, getThumb, renameProject } from '../../storage/projectsRepo'
@@ -70,6 +72,19 @@ export function ProjectCard({ project }: { project: ProjectDoc }) {
         <div className="pcard__actions">
           <button className="btn btn--ghost btn--icon" data-testid="card-rename" aria-label="Rename" title="Rename" onClick={() => setRenaming(true)}>
             <Pencil size={16} strokeWidth={1.75} />
+          </button>
+          <button
+            className="btn btn--ghost btn--icon"
+            data-testid="card-backup"
+            aria-label="Back up"
+            title="Back up to a file"
+            onClick={() =>
+              exportBackup(project.id)
+                .then((blob) => downloadBlob(blob, backupFileName(project.name)))
+                .catch((err: unknown) => useNotices.getState().push(`Could not back up project: ${err instanceof Error ? err.message : String(err)}`))
+            }
+          >
+            <Archive size={16} strokeWidth={1.75} />
           </button>
           <button
             className="btn btn--ghost btn--icon"

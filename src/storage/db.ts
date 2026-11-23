@@ -1,5 +1,6 @@
 import Dexie, { type EntityTable } from 'dexie'
-import type { PhotoRecord, ProjectDoc } from '../model/types'
+import type { Format, PhotoRecord, ProjectDoc } from '../model/types'
+import type { TemplateLayout } from '../templates/types'
 
 export interface ThumbRecord {
   projectId: string
@@ -24,12 +25,22 @@ export interface UserFontRecord {
   createdAt: number
 }
 
+export interface UserTemplateRecord {
+  id: string
+  name: string
+  slides: number
+  format: Format
+  layout: TemplateLayout
+  createdAt: number
+}
+
 class SeamlessDB extends Dexie {
   projects!: EntityTable<ProjectDoc, 'id'>
   photos!: EntityTable<PhotoRecord, 'id'>
   thumbs!: EntityTable<ThumbRecord, 'projectId'>
   stickers!: EntityTable<UserStickerRecord, 'id'>
   fonts!: EntityTable<UserFontRecord, 'id'>
+  userTemplates!: EntityTable<UserTemplateRecord, 'id'>
 
   constructor() {
     super('seamless')
@@ -41,6 +52,9 @@ class SeamlessDB extends Dexie {
     this.version(2).stores({
       stickers: 'id, createdAt',
       fonts: 'id, family',
+    })
+    this.version(3).stores({
+      userTemplates: 'id, createdAt',
     })
   }
 }

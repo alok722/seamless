@@ -1,6 +1,8 @@
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { createProject } from '../model/project'
 import { item, textItem } from '../model/testHelpers'
+import { applyTemplate } from '../templates/apply'
+import { templateById } from '../templates/catalog'
 import { createEditorStore } from './editorStore'
 import { storeWith1Item, storeWithItemAt, storeWithItems } from './testHelpers'
 
@@ -377,4 +379,65 @@ test('swapPhotos swaps flip and filter source with the photo', () => {
   expect(s.getState().doc.items[1]).toMatchObject({ photoId: 'p', flipX: true, filterSource: 'user' })
   expect(s.getState().doc.items[0]).toMatchObject({ photoId: 'q' })
   expect((s.getState().doc.items[0] as { flipX?: boolean }).flipX).toBeFalsy()
+})
+
+describe('relayout', () => {
+  const photoIds = ['p1', 'p2', 'p3', 'p4']
+  const setup = () => {
+    const base = createProject({ slides: 4 })
+    const option = templateById('grid:0@minimal', 4, 4, 'portrait')!
+    const doc = applyTemplate({ ...base, items: [textItem({ id: 'mine', x: 50, y: 60 })] }, option, photoIds)
+    const s = createEditorStore(doc)
+    const p2 = s.getState().doc.items.find((i) => i.kind === 'photo' && i.photoId === 'p2')!
+    s.getState().updateItem(p2.id, { adjust: { exposure: 0.4 }, flipX: true })
+    return s
+  }
+
+  test('regenerates the same template for the new slide count', () => {
+    const s = setup()
+    s.getState().setSlides(6)
+    expect(s.getState().relayout(photoIds)).toBe(true)
+    const d = s.getState().doc
+    const expected = templateById('grid:0@minimal', 4, 6, 'portrait')!
+    expect(d.templateRef?.templateId).toBe('grid:0@minimal')
+    const slots = d.items.filter((i) => i.kind === 'photo')
+    expect(slots.map((i) => [i.x, i.y, i.width, i.height])).toEqual(expected.layout.slots.map((r) => [r.x, r.y, r.width, r.height]))
+    expect(slots.map((i) => i.kind === 'photo' && i.photoId).sort()).toEqual(photoIds)
+  })
+
+  test('keeps the project id, user items and photo looks', () => {
+    const s = setup()
+    const id = s.getState().doc.id
+    s.getState().setSlides(6)
+    s.getState().relayout(photoIds)
+    const d = s.getState().doc
+    expect(d.id).toBe(id)
+    expect(d.items.find((i) => i.id === 'mine')).toMatchObject({ x: 50, y: 60, text: 'Hello' })
+    expect(d.items.find((i) => i.kind === 'photo' && i.photoId === 'p2')).toMatchObject({ adjust: { exposure: 0.4 }, flipX: true })
+  })
+
+  test('is one undo step', () => {
+    const s = setup()
+    s.getState().setSlides(6)
+    const kept = s.getState().doc
+    s.getState().relayout(photoIds)
+    s.getState().undo()
+    expect(s.getState().doc.items).toEqual(kept.items)
+    expect(s.getState().doc.slides).toBe(6)
+  })
+
+  test('brings parked template photos back after removing slides', () => {
+    const s = setup()
+    s.getState().setSlides(2)
+    s.getState().relayout(photoIds)
+    const d = s.getState().doc
+    const placed = d.items.filter((i) => i.kind === 'photo' && i.photoId && i.x + i.width <= d.slides * 1080 + 1)
+    expect(placed).toHaveLength(4)
+  })
+
+  test('does nothing without a template link', () => {
+    const s = storeWith1Item()
+    expect(s.getState().relayout(['p'])).toBe(false)
+    expect(s.getState().canUndo).toBe(false)
+  })
 })

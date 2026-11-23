@@ -1,4 +1,5 @@
-import { Shuffle } from 'lucide-react'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { BookmarkPlus, Shuffle, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { FORMATS } from '../../model/formats'
@@ -6,11 +7,13 @@ import { createProject } from '../../model/project'
 import type { PhotoItem, ProjectDoc } from '../../model/types'
 import { assetsOf, backgroundCanvas, sizeOf, type ImageSource } from '../../render/assets'
 import { templatePhotos } from '../../templates/apply'
-import { FAMILIES, listTemplates, templateById } from '../../templates/catalog'
-import type { SlotRect, Style } from '../../templates/types'
+import { familyName, FAMILIES, listDesigned, listTemplates, templateById, userTemplateOptions } from '../../templates/catalog'
+import type { SlotRect, TemplateOption } from '../../templates/types'
+import { deleteUserTemplate, listUserTemplates, saveUserTemplate } from '../../templates/user'
+import { TagChips } from '../templates/TagChips'
 import { TemplateThumb } from '../templates/TemplateThumb'
 import { ThemeChips } from '../templates/ThemeChips'
-import { matchesLook, type Look } from '../templates/themeFilter'
+import { isShown, type Look } from '../templates/themeFilter'
 import { useEditor, useEditorContext } from './editorContext'
 
 const THUMB_WIDTH = 260
@@ -82,8 +85,12 @@ export function TemplatesPanel() {
   const count = useEditor((s) => templatePhotos(s.doc, visibleIds).count)
   const current = useEditor((s) => framesKey(s.doc))
   const ids = useSettled(liveIds, SETTLE_MS)
-  const [filter, setFilter] = useState<Style | 'all'>('all')
+  const [filter, setFilter] = useState<TemplateOption['family'] | 'all'>('all')
   const [look, setLook] = useState<Look>('all')
+  const [tag, setTag] = useState<string | null>(null)
+  const [naming, setNaming] = useState<string | null>(null)
+  const saved = useLiveQuery(listUserTemplates)
+  const mine = useMemo(() => userTemplateOptions(saved ?? [], slides, format), [saved, slides, format])
 
   const preview = useMemo(() => {
     const [background, templateBackground] = JSON.parse(backgroundKey)
@@ -93,46 +100,100 @@ export function TemplatesPanel() {
   const small = useMemo(() => shrink(images), [images])
   const assets = useMemo(() => assetsOf(small, backgroundCanvas(preview, small)), [small, preview])
   const options = useMemo(() => listTemplates(count, slides, format), [count, slides, format])
-  const shown = options.filter((o) => (filter === 'all' || o.family === filter) && matchesLook(o, look))
-  const currentOption = templateId ? templateById(templateId, count, slides, format) : null
+  const designed = useMemo(() => listDesigned(count, slides, format), [count, slides, format])
+  const shown = [...mine, ...designed, ...options].filter((o) => isShown(o, { family: filter, look, tag, count }))
+  const currentOption = templateId ? (templateById(templateId, count, slides, format) ?? mine.find((o) => o.id === templateId) ?? null) : null
 
   const shuffle = () => {
     if (currentOption) store.getState().applyTemplate(currentOption, reshuffled(liveIds))
   }
 
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (naming === null) return
+    await saveUserTemplate(store.getState().doc, naming)
+    setNaming(null)
+    setFilter('mine')
+  }
+
+  const thumb = (o: TemplateOption) => (
+    <button
+      key={o.id}
+      className="tpl"
+      data-testid={`tpl-${o.id}`}
+      aria-pressed={rectKey(o.layout.slots) === current}
+      aria-label={o.name}
+      title={o.name}
+      onClick={() => store.getState().applyTemplate(o, liveIds)}
+    >
+      <TemplateThumb option={o} doc={preview} photoIds={ids} assets={assets} width={THUMB_WIDTH} />
+    </button>
+  )
+
   return (
     <aside className="panel panel--wide" data-testid="templates-panel">
       <div className="panel__head">
         <h2>Templates</h2>
-        <button className="btn" data-testid="tpl-shuffle" disabled={!currentOption || liveIds.length < 2} onClick={shuffle} title="Reshuffle photos">
-          <Shuffle size={15} strokeWidth={1.75} /> Shuffle
-        </button>
+        <div className="panel__actions">
+          <button className="btn btn--icon" data-testid="tpl-save-open" aria-label="Save as template…" title="Save as template…" onClick={() => setNaming(store.getState().doc.name)}>
+            <BookmarkPlus size={15} strokeWidth={1.75} />
+          </button>
+          <button className="btn" data-testid="tpl-shuffle" disabled={!currentOption || liveIds.length < 2} onClick={shuffle} title="Reshuffle photos">
+            <Shuffle size={15} strokeWidth={1.75} /> Shuffle
+          </button>
+        </div>
       </div>
+      {naming !== null && (
+        <form className="tpl-save" onSubmit={(e) => void save(e)}>
+          <input
+            data-testid="tpl-save-name"
+            aria-label="Template name"
+            value={naming}
+            autoFocus
+            onChange={(e) => setNaming(e.target.value)}
+            onKeyDown={(e) => e.key === 'Escape' && setNaming(null)}
+          />
+          <button className="btn btn--primary" data-testid="tpl-save-go" type="submit">
+            Save
+          </button>
+          <button className="btn" type="button" onClick={() => setNaming(null)}>
+            Cancel
+          </button>
+        </form>
+      )}
       <p className="panel__hint">
         {liveIds.length} photo{liveIds.length === 1 ? '' : 's'} · {slides} slide{slides === 1 ? '' : 's'} · {FORMATS[format].label}
       </p>
       <div className="chips" role="group" aria-label="Filter templates">
-        {(['all', ...FAMILIES.map((f) => f.id)] as const).map((key) => (
+        {(['all', 'mine', 'designed', ...FAMILIES.map((f) => f.id)] as const).map((key) => (
           <button key={key} className="chip" data-testid={`tpl-filter-${key}`} aria-pressed={filter === key} onClick={() => setFilter(key)}>
-            {key === 'all' ? 'All' : FAMILIES.find((f) => f.id === key)!.name}
+            {familyName(key)}
           </button>
         ))}
       </div>
-      <ThemeChips value={look} onChange={setLook} testPrefix="tpl-theme" />
+      {filter === 'designed' ? (
+        <TagChips value={tag} onChange={setTag} testPrefix="tpl-tag" />
+      ) : (
+        filter !== 'mine' && <ThemeChips value={look} onChange={setLook} testPrefix="tpl-theme" />
+      )}
+      {filter === 'mine' && shown.length === 0 && (
+        <p className="panel__hint">
+          No saved templates for {slides} slide{slides === 1 ? '' : 's'} in {FORMATS[format].label}. Use Save as template to keep this layout.
+        </p>
+      )}
       <div className="tpl-list">
-        {shown.map((o) => (
-          <button
-            key={o.id}
-            className="tpl"
-            data-testid={`tpl-${o.id}`}
-            aria-pressed={rectKey(o.layout.slots) === current}
-            aria-label={o.name}
-            title={o.name}
-            onClick={() => store.getState().applyTemplate(o, liveIds)}
-          >
-            <TemplateThumb option={o} doc={preview} photoIds={ids} assets={assets} width={THUMB_WIDTH} />
-          </button>
-        ))}
+        {shown.map((o) =>
+          o.family === 'mine' ? (
+            <div key={o.id} className="tpl-mine">
+              {thumb(o)}
+              <button className="my-sticker__delete" data-testid={`tpl-delete-${o.id}`} aria-label={`Delete ${o.name}`} title="Delete template" onClick={() => void deleteUserTemplate(o.id)}>
+                <X size={12} strokeWidth={2} />
+              </button>
+            </div>
+          ) : (
+            thumb(o)
+          ),
+        )}
       </div>
     </aside>
   )

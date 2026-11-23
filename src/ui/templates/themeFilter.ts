@@ -5,3 +5,17 @@ export type Look = 'all' | 'plain' | string
 export function matchesLook(o: TemplateOption, look: Look): boolean {
   return look === 'all' || (look === 'plain' ? !o.theme : o.theme === look)
 }
+
+export interface TemplateFilter {
+  family: TemplateOption['family'] | 'all'
+  look: Look
+  tag: string | null
+  count: number
+}
+
+export function isShown(o: TemplateOption, f: TemplateFilter): boolean {
+  if (f.family !== 'all' && o.family !== f.family) return false
+  if (o.family === 'mine') return true
+  if (o.family === 'designed') return f.family === 'designed' ? !f.tag || !!o.tags?.includes(f.tag) : f.look === 'all' && o.layout.slots.length === f.count
+  return matchesLook(o, f.look)
+}

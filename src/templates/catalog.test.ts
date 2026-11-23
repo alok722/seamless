@@ -16,7 +16,7 @@ function supported(cb: (n: number, slides: number, format: Format) => void, slid
 
 const SAMPLED = [1, 2, 3, 4, 5, 6, 8, 11, 15, 20]
 
-const OVERLAY = new Set(FAMILIES.filter((f) => f.overlay).map((f) => f.id))
+const OVERLAY = new Set<string>(FAMILIES.filter((f) => f.overlay).map((f) => f.id))
 const NEW_FAMILIES = ['curves', 'tornBands', 'insetPrints', 'polaroidWall']
 const DUMPS = [
   [8, 3],
