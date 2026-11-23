@@ -37,8 +37,12 @@ export function backgroundCanvas(doc: ProjectDoc, photos: Map<string, ImageSourc
 
 const MAX_EDGE = 1600
 
+const SOFT_BLUR = 20
+
 export function blurredCover(img: ImageSource, w: number, h: number, blur: number): HTMLCanvasElement {
-  const scale = Math.min(1, MAX_EDGE / Math.max(w, h))
+  const src = sizeOf(img)
+  const limit = blur >= SOFT_BLUR ? MAX_EDGE : Math.max(src.width, src.height)
+  const scale = Math.min(1, limit / Math.max(w, h))
   const canvas = document.createElement('canvas')
   canvas.width = Math.max(1, Math.round(w * scale))
   canvas.height = Math.max(1, Math.round(h * scale))

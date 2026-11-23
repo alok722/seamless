@@ -3,7 +3,7 @@ import { createProject, photoIdOf } from '../model/project'
 import { item } from '../model/testHelpers'
 import type { PhotoRecord } from '../model/types'
 import { db } from './db'
-import { addPhotos, deletePhoto, getPhoto, getPhotos } from './photosRepo'
+import { addPhotos, deletePhoto, getPhoto, getPhotos, setPhotoHidden } from './photosRepo'
 import {
   deleteProject,
   duplicateProject,
@@ -84,6 +84,17 @@ test('getPhoto and deletePhoto', async () => {
   expect((await getPhoto('a'))?.name).toBe('a.jpg')
   await deletePhoto('a')
   expect(await getPhoto('a')).toBeUndefined()
+})
+
+test('setPhotoHidden persists the flag and clears it', async () => {
+  await addPhotos([rec('a', 'p', 1), rec('b', 'p', 2)])
+  await setPhotoHidden('a', true)
+  expect((await getPhotos('p')).map((r) => [r.id, !!r.hidden])).toEqual([
+    ['a', true],
+    ['b', false],
+  ])
+  await setPhotoHidden('a', false)
+  expect((await getPhoto('a'))?.hidden).toBe(false)
 })
 
 test('duplicateProject drops photo ids not owned by the project', async () => {

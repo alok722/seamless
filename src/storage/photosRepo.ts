@@ -16,3 +16,7 @@ export function getPhoto(id: string): Promise<PhotoRecord | undefined> {
 export async function deletePhoto(id: string): Promise<void> {
   await db.photos.delete(id)
 }
+
+export async function setPhotoHidden(id: string, hidden: boolean): Promise<void> {
+  await db.photos.update(id, { hidden })
+}

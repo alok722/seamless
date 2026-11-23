@@ -6,7 +6,7 @@ import { usedPhotoIds } from '../../model/project'
 import { assetsOf, backgroundCanvas, stickerKey } from '../../render/assets'
 import { renderStrip } from '../../render/renderSlide'
 import { attachAutosave } from '../../storage/autosave'
-import { addPhotos, deletePhoto, getPhotos } from '../../storage/photosRepo'
+import { addPhotos, deletePhoto, getPhotos, setPhotoHidden } from '../../storage/photosRepo'
 import { clearJournal, newerOf, readJournal, writeJournal } from '../../storage/journal'
 import { getProject, saveExistingProject, saveThumb } from '../../storage/projectsRepo'
 import { createEditorStore } from '../../store/editorStore'
@@ -59,8 +59,8 @@ function EditorLoaded({ initialDoc, initialPhotos }: { initialDoc: ProjectDoc; i
   useEffect(() => {
     if (search) navigate(location, { replace: true })
   }, [search, location, navigate])
-  const [hidden, setHidden] = useState<Set<string>>(() => new Set())
-  const hiddenRef = useRef(new Set<string>())
+  const [hidden, setHidden] = useState<Set<string>>(() => new Set(initialPhotos.filter((p) => p.hidden).map((p) => p.id)))
+  const hiddenRef = useRef(new Set(hidden))
   const [exporting, setExporting] = useState(false)
   const [previewing, setPreviewing] = useState(false)
   const modal = exporting || previewing
@@ -86,7 +86,19 @@ function EditorLoaded({ initialDoc, initialPhotos }: { initialDoc: ProjectDoc; i
       journal: writeJournal,
     })
     const hiddenIds = hiddenRef.current
+    const unhide = store.subscribe((s, prev) => {
+      if (s.doc === prev.doc || hiddenIds.size === 0) return
+      const used = usedPhotoIds(s.doc)
+      const back = [...hiddenIds].filter((id) => used.has(id))
+      if (!back.length) return
+      for (const id of back) {
+        hiddenIds.delete(id)
+        void setPhotoHidden(id, false)
+      }
+      setHidden(new Set(hiddenIds))
+    })
     return () => {
+      unhide()
       store.getState().endGesture()
       autosave.detach()
       const used = usedPhotoIds(store.getState().doc)
@@ -153,6 +165,11 @@ function EditorLoaded({ initialDoc, initialPhotos }: { initialDoc: ProjectDoc; i
         if (usedPhotoIds(store.getState().doc).has(id)) return
         hiddenRef.current.add(id)
         setHidden(new Set(hiddenRef.current))
+        try {
+          await setPhotoHidden(id, true)
+        } catch (err) {
+          useNotices.getState().push(`Could not remove photo: ${err instanceof Error ? err.message : String(err)}`)
+        }
       },
       pickPhotoFor: (itemId) => {
         pickTarget.current = itemId

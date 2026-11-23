@@ -313,6 +313,25 @@ test('any style edit re-measures text height', () => {
   expect(s.getState().doc.items[0].height).toBe(200)
 })
 
+test('a gesture of several text updates is one undo step', () => {
+  const s = createEditorStore(createProject(), { measureText })
+  s.getState().addText(textItem({ id: 't', text: 'ab', width: 200, style: { fontSize: 40 } }))
+  s.getState().beginGesture()
+  for (const text of ['abc', 'abcdef', 'abcdefghijkl'])
+    s.getState().updateGesture((d) => {
+      const t = d.items[0]
+      if (t.kind === 'text') t.text = text
+    })
+  expect(s.getState().doc.items[0].height).toBe(120)
+  s.getState().endGesture()
+  s.getState().undo()
+  const t = s.getState().doc.items[0]
+  expect(t.kind === 'text' && t.text).toBe('ab')
+  expect(t.height).toBe(40)
+  s.getState().undo()
+  expect(s.getState().doc.items).toEqual([])
+})
+
 test('without a measure function the stored height is kept', () => {
   const s = createEditorStore(createProject())
   s.getState().addText(textItem({ id: 't', height: 77 }))
