@@ -6,7 +6,8 @@ import { isParked, panCrop, readingOrder, rotatedBounds, zoomCrop, type Bounds }
 import { resizeProject } from '../model/project'
 import type { Background, Format, Item, PhotoItem, ProjectDoc, ShapeItem, StickerItem, TextItem, TextStyle } from '../model/types'
 import { photoBox } from '../render/masks'
-import { applyTemplate } from '../templates/apply'
+import { applyTemplate, templatePhotos } from '../templates/apply'
+import { templateById } from '../templates/catalog'
 import type { TemplateOption } from '../templates/types'
 import { History } from './history'
 
@@ -29,6 +30,7 @@ export interface EditorState {
   swapPhotos(aId: string, bId: string): void
   fillEmpty(photoIds: string[]): void
   applyTemplate(option: TemplateOption, photoIds: (string | null)[]): void
+  relayout(photoIds: string[]): boolean
   addText(item: TextItem): void
   updateText(id: string, patch: { text?: string; style?: Partial<TextStyle>; width?: number }): void
   commit(mutate: (d: ProjectDoc) => void): void
@@ -204,6 +206,16 @@ export function createEditorStore(initial: ProjectDoc, options: EditorOptions = 
         const doc = get().doc
         replaceDoc({ ...applyTemplate(doc, option, photoIds), modifiedAt: Math.max(Date.now(), doc.modifiedAt + 1) })
         set({ selectedIds: [], cropId: null })
+      },
+
+      relayout: (photoIds) => {
+        const doc = get().doc
+        if (!doc.templateRef) return false
+        const { ids, count } = templatePhotos(doc, photoIds)
+        const option = templateById(doc.templateRef.templateId, count, doc.slides, doc.format)
+        if (!option) return false
+        get().applyTemplate(option, ids)
+        return true
       },
 
       addText: (item) => {

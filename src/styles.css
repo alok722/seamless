@@ -1039,6 +1039,16 @@ a {
   font-weight: 600;
 }
 
+.relayout {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: 12px;
+  padding-left: 12px;
+  border-left: 1px solid var(--line);
+  color: var(--muted);
+}
+
 .select {
   font: inherit;
   border: 1px solid var(--line);

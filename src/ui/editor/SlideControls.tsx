@@ -1,28 +1,56 @@
+import { useMemo, useState } from 'react'
 import { FORMATS, MAX_SLIDES } from '../../model/formats'
 import type { Format } from '../../model/types'
+import { templatePhotos } from '../../templates/apply'
+import { templateById } from '../../templates/catalog'
 import { useEditor, useEditorContext } from './editorContext'
+import { RelayoutPrompt } from './RelayoutPrompt'
 
 export function SlideControls() {
-  const { store } = useEditorContext()
+  const { store, photos, hiddenPhotoIds } = useEditorContext()
   const slides = useEditor((s) => s.doc.slides)
   const format = useEditor((s) => s.doc.format)
+  const [offer, setOffer] = useState(false)
+  const photoIds = useMemo(() => photos.filter((p) => !hiddenPhotoIds.has(p.id)).map((p) => p.id), [photos, hiddenPhotoIds])
+
+  const change = (apply: () => void) => {
+    const before = store.getState().doc
+    apply()
+    const doc = store.getState().doc
+    if (doc === before) return
+    const ref = doc.templateRef
+    setOffer(!!ref && !!templateById(ref.templateId, templatePhotos(doc, photoIds).count, doc.slides, doc.format))
+  }
+
   return (
     <div className="slide-controls">
       <span className="slide-controls__label">Slides</span>
-      <button className="btn btn--icon" data-testid="slide-remove" aria-label="Remove slide" disabled={slides <= 1} onClick={() => store.getState().setSlides(slides - 1)}>
+      <button
+        className="btn btn--icon"
+        data-testid="slide-remove"
+        aria-label="Remove slide"
+        disabled={slides <= 1}
+        onClick={() => change(() => store.getState().setSlides(slides - 1))}
+      >
         −
       </button>
       <span className="slide-controls__count" data-testid="slide-count">
         {slides}
       </span>
-      <button className="btn btn--icon" data-testid="slide-add" aria-label="Add slide" disabled={slides >= MAX_SLIDES} onClick={() => store.getState().setSlides(slides + 1)}>
+      <button
+        className="btn btn--icon"
+        data-testid="slide-add"
+        aria-label="Add slide"
+        disabled={slides >= MAX_SLIDES}
+        onClick={() => change(() => store.getState().setSlides(slides + 1))}
+      >
         +
       </button>
       <select
         className="select"
         data-testid="format-select"
         value={format}
-        onChange={(e) => store.getState().setFormat(e.target.value as Format)}
+        onChange={(e) => change(() => store.getState().setFormat(e.target.value as Format))}
         aria-label="Format"
       >
         {(Object.keys(FORMATS) as Format[]).map((f) => (
@@ -31,6 +59,7 @@ export function SlideControls() {
           </option>
         ))}
       </select>
+      {offer && <RelayoutPrompt photoIds={photoIds} onClose={() => setOffer(false)} />}
     </div>
   )
 }

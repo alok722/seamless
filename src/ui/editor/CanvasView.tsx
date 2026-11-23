@@ -3,9 +3,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useShallow } from 'zustand/react/shallow'
 import { Layer, Rect, Stage, Transformer } from 'react-konva'
-import { canvasSize, FORMATS } from '../../model/formats'
+import { canvasSize, FORMATS, SLIDE_WIDTH } from '../../model/formats'
 import { unionBounds } from '../../model/arrange'
-import { hitPhotoSlot, isParked, type Bounds } from '../../model/geometry'
+import { hitPhotoSlot, isParked, rotatedBounds, type Bounds } from '../../model/geometry'
 import { snap, snapTargets, type Guide, type SnapTarget } from '../../model/snap'
 import { newPhotoItem } from '../../model/project'
 import { blurredCover, stickerKey } from '../../render/assets'
@@ -22,7 +22,7 @@ import { scaleTextStyle } from '../../text/style'
 import { measureTextHeight } from '../../text/layout'
 import { transformAnchors } from './anchors'
 import { CROP_OVERLAY, CropOverlay } from './CropOverlay'
-import { SlideGuides } from './SlideGuides'
+import { ParkedStrip, SlideGuides } from './SlideGuides'
 import { SnapGuides } from './SnapGuides'
 import { ContextMenu } from './ContextMenu'
 import { useThemeColors } from '../useThemeColors'
@@ -101,6 +101,8 @@ export function CanvasView() {
   const editingItem = editingId ? doc.items.find((i) => i.id === editingId && i.kind === 'text') : undefined
   const editing = editingItem ? editingId : null
   const { width, height } = canvasSize(doc)
+  const parkedEdge = doc.items.reduce((m, it) => (!it.hidden && isParked(it, width) ? Math.max(m, rotatedBounds(it).maxX) : m), 0)
+  const strip = parkedEdge > 0 ? Math.max(SLIDE_WIDTH, parkedEdge - width) : 0
   const selectedItems = doc.items.filter((i) => selectedIds.includes(i.id))
   const anchors = transformAnchors(selectedItems)
   const lockedOnly = selectedItems.length > 0 && selectedItems.every((i) => i.locked)
@@ -398,6 +400,7 @@ export function CanvasView() {
         <Layer>
           <BackgroundNode doc={doc} width={width} height={height} background={bgCanvas} />
           <Rect name="canvas-bg" x={0} y={0} width={width} height={height} fill="transparent" />
+          {strip > 0 && <ParkedStrip x={width} width={strip} height={height} scale={vp.scale} />}
           {doc.items.map((it) =>
             it.hidden ? null : it.kind === 'photo' ? (
               <PhotoNode
@@ -432,7 +435,7 @@ export function CanvasView() {
           )}
         </Layer>
         <Layer listening={false}>
-          <SlideGuides width={width} height={height} slides={doc.slides} scale={vp.scale} />
+          <SlideGuides width={width} height={height} slides={doc.slides} scale={vp.scale} strip={strip} />
           <SnapGuides guides={guides} width={width} height={height} scale={vp.scale} />
           {marquee && (
             <>
