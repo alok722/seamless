@@ -6,8 +6,9 @@ import { drawPhoto, roundedRectPath } from '../../../render/draw'
 
 export interface PhotoNodeHandlers {
   onSelect(id: string): void
+  onDoubleClick(id: string): void
   onGestureStart(id: string): void
-  onGestureEnd(id: string, node: Konva.Node): void
+  onGestureEnd(id: string, node: Konva.Node, alt: boolean): void
 }
 
 const PLACEHOLDER_FILL = 'rgba(120, 120, 132, 0.2)'
@@ -70,8 +71,9 @@ export const PhotoNode = memo(function PhotoNode({
         context.fillStrokeShape(shape)
       }}
       onMouseDown={() => handlers.onSelect(item.id)}
+      onDblClick={() => handlers.onDoubleClick(item.id)}
       onDragStart={() => handlers.onGestureStart(item.id)}
-      onDragEnd={(e) => handlers.onGestureEnd(item.id, e.target)}
+      onDragEnd={(e) => handlers.onGestureEnd(item.id, e.target, e.evt.altKey)}
       onTransformStart={() => handlers.onGestureStart(item.id)}
       onTransform={(e) => {
         const n = e.target
@@ -79,7 +81,7 @@ export const PhotoNode = memo(function PhotoNode({
         const h = Math.max(5, Math.abs(n.height() * n.scaleY()))
         n.setAttrs({ scaleX: 1, scaleY: 1, width: w, height: h, offsetX: w / 2, offsetY: h / 2 })
       }}
-      onTransformEnd={(e) => handlers.onGestureEnd(item.id, e.target)}
+      onTransformEnd={(e) => handlers.onGestureEnd(item.id, e.target, false)}
     />
   )
 })

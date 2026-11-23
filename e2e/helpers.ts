@@ -53,7 +53,7 @@ async function stableViewport(page: Page) {
   throw new Error('viewport never settled')
 }
 
-async function itemCenterOnScreen(page: Page, index: number) {
+export async function itemCenterOnScreen(page: Page, index: number) {
   const s = await state(page)
   const it = s.doc.items[index]
   const vp = await stableViewport(page)

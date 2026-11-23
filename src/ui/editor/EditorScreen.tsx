@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'wouter'
-import { importFiles } from '../../import/importPhotos'
+import { importFiles, PHOTO_ACCEPT } from '../../import/importPhotos'
 import type { PhotoRecord, ProjectDoc } from '../../model/types'
 import { usedPhotoIds } from '../../model/project'
 import { assetsOf, backgroundCanvas } from '../../render/assets'
@@ -98,6 +98,9 @@ function EditorLoaded({ initialDoc, initialPhotos }: { initialDoc: ProjectDoc; i
 
   useShortcuts(store, viewport, !exporting)
 
+  const pickInput = useRef<HTMLInputElement>(null)
+  const pickTarget = useRef<string | null>(null)
+
   const ctx: EditorContextValue = useMemo(
     () => ({
       store,
@@ -125,6 +128,10 @@ function EditorLoaded({ initialDoc, initialPhotos }: { initialDoc: ProjectDoc; i
         hiddenRef.current.add(id)
         setHidden(new Set(hiddenRef.current))
       },
+      pickPhotoFor: (itemId) => {
+        pickTarget.current = itemId
+        pickInput.current?.click()
+      },
     }),
     [store, viewport, photos, images, hidden],
   )
@@ -144,6 +151,22 @@ function EditorLoaded({ initialDoc, initialPhotos }: { initialDoc: ProjectDoc; i
           <PropertiesPanel />
         </div>
         <ImportPill />
+        <input
+          ref={pickInput}
+          type="file"
+          accept={PHOTO_ACCEPT}
+          hidden
+          data-testid="pick-photo-input"
+          onChange={async (e) => {
+            const files = [...(e.target.files ?? [])].slice(0, 1)
+            e.target.value = ''
+            const target = pickTarget.current
+            pickTarget.current = null
+            if (!files.length || !target) return
+            const [added] = await ctx.addFiles(files)
+            if (added) store.getState().setPhoto(target, added.id)
+          }}
+        />
         {exporting && <ExportDialog onClose={() => setExporting(false)} />}
       </div>
     </EditorContext.Provider>

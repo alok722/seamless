@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
+import { Crop, Replace } from 'lucide-react'
 import { canvasSize, FORMATS } from '../../model/formats'
 import type { PhotoItem, ProjectDoc } from '../../model/types'
 import { useEditor, useEditorContext } from './editorContext'
 import { ColorField } from './fields/ColorField'
+import { FillEmptyButton } from './FillEmptyButton'
 import { SliderField } from './fields/SliderField'
 
 function NumField({
@@ -68,12 +70,21 @@ function withPhoto(d: ProjectDoc, id: string, f: (it: PhotoItem) => void) {
 }
 
 function ItemProps({ item }: { item: PhotoItem }) {
-  const { store } = useEditorContext()
+  const { store, pickPhotoFor } = useEditorContext()
   const s = store.getState()
   const patch = (p: Partial<PhotoItem>) => s.updateItem(item.id, p)
   return (
     <>
       <h2>Photo</h2>
+      <div className="btn-row btn-row--tight">
+        <button className="btn" data-testid="prop-crop" disabled={!item.photoId} onClick={() => s.setCropId(item.id)} title="Crop (double-click the photo)">
+          <Crop size={15} strokeWidth={1.75} /> Crop
+        </button>
+        <button className="btn" data-testid="prop-replace" onClick={() => pickPhotoFor(item.id)}>
+          <Replace size={15} strokeWidth={1.75} /> {item.photoId ? 'Replace' : 'Add photo'}
+        </button>
+      </div>
+      <FillEmptyButton />
       <div className="field-grid">
         <NumField label="X" testId="prop-x" value={item.x} onCommit={(x) => patch({ x })} />
         <NumField label="Y" testId="prop-y" value={item.y} onCommit={(y) => patch({ y })} />

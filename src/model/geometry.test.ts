@@ -1,6 +1,6 @@
-import { expect, test } from 'vitest'
+import { describe, expect, it, test } from 'vitest'
 import { canvasSize, FORMATS } from './formats'
-import { coverSourceRect, isParked, itemsOnSlide, rotatedBounds } from './geometry'
+import { coverSourceRect, hitPhotoSlot, isParked, itemsOnSlide, panCrop, readingOrder, rotatedBounds, zoomCrop } from './geometry'
 import { item } from './testHelpers'
 
 test('canvasSize: 4 portrait slides', () => {
@@ -60,4 +60,62 @@ test('itemsOnSlide: straddling item appears on both slides', () => {
 test('coverSourceRect: zero-size box returns finite full-image rect', () => {
   const r = coverSourceRect({ width: 200, height: 100 }, { width: 0, height: 0 }, { focusX: 0.5, focusY: 0.5, zoom: 1 })
   expect(r).toEqual({ sx: 0, sy: 0, sw: 200, sh: 100 })
+})
+
+describe('crop inside a frame', () => {
+  const img = { width: 2000, height: 1000 }
+  const box = { width: 500, height: 500 }
+  const center = { focusX: 0.5, focusY: 0.5, zoom: 1 }
+
+  it('panCrop moves focus opposite to drag', () => {
+    expect(panCrop(img, box, center, 100, 0).focusX).toBeLessThan(0.5)
+  })
+
+  it('panCrop clamps at the image edge', () => {
+    const c = panCrop(img, box, center, 100000, 0)
+    expect(coverSourceRect(img, box, c).sx).toBe(0)
+    expect(c.focusX).toBeCloseTo(0.25)
+  })
+
+  it('panning back from a clamped edge moves immediately', () => {
+    const edge = panCrop(img, box, center, 100000, 0)
+    expect(panCrop(img, box, edge, -10, 0).focusX).toBeGreaterThan(edge.focusX)
+  })
+
+  it('zoomCrop clamps to 1..5', () => {
+    expect(zoomCrop(img, box, center, 100).zoom).toBe(5)
+    expect(zoomCrop(img, box, center, 0.01).zoom).toBe(1)
+  })
+
+  it('zooming out re-clamps the focus', () => {
+    const zoomed = panCrop(img, box, { ...center, zoom: 4 }, 100000, 0)
+    const out = zoomCrop(img, box, zoomed, 0.25)
+    expect(coverSourceRect(img, box, out).sx).toBe(0)
+    expect(out.focusX).toBeCloseTo(0.25)
+  })
+})
+
+describe('hitPhotoSlot', () => {
+  it('returns the topmost frame and skips parked ones', () => {
+    const a = item({ id: 'a', x: 0, y: 0, width: 400, height: 400 })
+    const b = item({ id: 'b', x: 200, y: 0, width: 400, height: 400 })
+    const parked = item({ id: 'p', x: 3000, y: 0, width: 400, height: 400 })
+    expect(hitPhotoSlot([a, b], 2160, { x: 300, y: 100 })?.id).toBe('b')
+    expect(hitPhotoSlot([a, b], 2160, { x: 100, y: 100 })?.id).toBe('a')
+    expect(hitPhotoSlot([parked], 2160, { x: 3100, y: 100 })).toBeNull()
+    expect(hitPhotoSlot([a], 2160, { x: 900, y: 100 })).toBeNull()
+  })
+
+  it('respects rotation', () => {
+    const r = item({ id: 'r', x: 0, y: 0, width: 400, height: 100, rotation: 90 })
+    expect(hitPhotoSlot([r], 2160, { x: 200, y: 200 })?.id).toBe('r')
+    expect(hitPhotoSlot([r], 2160, { x: 20, y: 50 })).toBeNull()
+  })
+})
+
+describe('readingOrder', () => {
+  it('sorts by 100px row band, then x', () => {
+    const items = [item({ id: 'c', x: 0, y: 700 }), item({ id: 'b', x: 500, y: 40 }), item({ id: 'a', x: 100, y: 60 })]
+    expect(readingOrder(items).map((i) => i.id)).toEqual(['a', 'b', 'c'])
+  })
 })

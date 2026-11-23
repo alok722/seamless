@@ -1,4 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { createProject } from '../model/project'
+import { item } from '../model/testHelpers'
+import { createEditorStore } from './editorStore'
 import { storeWith1Item, storeWithItemAt, storeWithItems } from './testHelpers'
 
 beforeEach(() => {
@@ -196,4 +199,72 @@ test('slider gesture produces a single undo step', () => {
   s.getState().endGesture()
   s.getState().undo()
   expect(s.getState().doc.items[0]).toMatchObject({ cornerRadius: 0 })
+})
+
+const IMG = { width: 2000, height: 1000 }
+
+test('crop session is one undo step', () => {
+  const s = storeWith1Item()
+  s.getState().setCropId('a')
+  s.getState().cropBy(IMG, 10, 0)
+  s.getState().cropBy(IMG, 10, 0)
+  s.getState().cropZoom(IMG, 2)
+  s.getState().setCropId(null)
+  expect(s.getState().cropId).toBeNull()
+  expect(s.getState().doc.items[0]).toMatchObject({ crop: { zoom: 2 } })
+  s.getState().undo()
+  expect(s.getState().doc.items[0]).toMatchObject({ crop: { focusX: 0.5, focusY: 0.5, zoom: 1 } })
+})
+
+test('swapPhotos swaps photo and crop', () => {
+  const s = storeWithItems(['a', 'b'])
+  s.getState().commit((d) => {
+    const [a, b] = d.items
+    if (a.kind === 'photo' && b.kind === 'photo') {
+      a.photoId = 'pa'
+      a.crop = { focusX: 0.2, focusY: 0.5, zoom: 2 }
+      b.photoId = 'pb'
+    }
+  })
+  s.getState().swapPhotos('a', 'b')
+  expect(s.getState().doc.items[0]).toMatchObject({ photoId: 'pb', crop: { focusX: 0.5, zoom: 1 } })
+  expect(s.getState().doc.items[1]).toMatchObject({ photoId: 'pa', crop: { focusX: 0.2, zoom: 2 } })
+})
+
+test('setPhoto resets crop', () => {
+  const s = storeWith1Item()
+  s.getState().commit((d) => {
+    const a = d.items[0]
+    if (a.kind === 'photo') a.crop = { focusX: 0.1, focusY: 0.1, zoom: 3 }
+  })
+  s.getState().setPhoto('a', 'new')
+  expect(s.getState().doc.items[0]).toMatchObject({ photoId: 'new', crop: { focusX: 0.5, focusY: 0.5, zoom: 1 } })
+})
+
+test('fillEmpty fills in reading order and skips filled frames', () => {
+  const s = createEditorStore({
+    ...createProject({ slides: 2 }),
+    items: [item({ id: 'late', x: 900, y: 0 }), item({ id: 'full', x: 0, y: 0, photoId: 'x' }), item({ id: 'early', x: 300, y: 10 })],
+  })
+  s.getState().fillEmpty(['p1', 'p2', 'p3'])
+  const byId = Object.fromEntries(s.getState().doc.items.map((i) => [i.id, i.kind === 'photo' ? i.photoId : null]))
+  expect(byId).toEqual({ late: 'p2', full: 'x', early: 'p1' })
+})
+
+test('undo during a crop session ends crop mode', () => {
+  const s = storeWith1Item()
+  s.getState().commit((d) => {
+    const a = d.items[0]
+    if (a.kind === 'photo') a.photoId = 'p'
+  })
+  s.getState().setCropId('a')
+  s.getState().undo()
+  expect(s.getState().cropId).toBeNull()
+})
+
+test('deleting the cropped item ends crop mode', () => {
+  const s = storeWith1Item()
+  s.getState().setCropId('a')
+  s.getState().removeSelected()
+  expect(s.getState().cropId).toBeNull()
 })

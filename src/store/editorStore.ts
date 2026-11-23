@@ -1,5 +1,7 @@
 import { produce } from 'immer'
 import { createStore, type StoreApi } from 'zustand/vanilla'
+import { canvasSize } from '../model/formats'
+import { isParked, panCrop, readingOrder, zoomCrop } from '../model/geometry'
 import { resizeProject } from '../model/project'
 import type { Background, Format, Item, PhotoItem, ProjectDoc, StickerItem, TextItem } from '../model/types'
 import { History } from './history'
@@ -10,6 +12,13 @@ export interface EditorState {
   canUndo: boolean
   canRedo: boolean
   saveStatus: 'saved' | 'saving' | 'error'
+  cropId: string | null
+  setCropId(id: string | null): void
+  cropBy(img: { width: number; height: number }, dx: number, dy: number): void
+  cropZoom(img: { width: number; height: number }, factor: number): void
+  setPhoto(itemId: string, photoId: string): void
+  swapPhotos(aId: string, bId: string): void
+  fillEmpty(photoIds: string[]): void
   commit(mutate: (d: ProjectDoc) => void): void
   beginGesture(): void
   updateGesture(mutate: (d: ProjectDoc) => void): void
@@ -72,6 +81,7 @@ export function createEditorStore(initial: ProjectDoc): EditorStore {
       set({
         doc: { ...doc, modifiedAt: Math.max(Date.now(), current.modifiedAt + 1) },
         selectedIds: get().selectedIds.filter((id) => ids.has(id)),
+        cropId: null,
         ...flags(),
       })
     }
@@ -82,6 +92,63 @@ export function createEditorStore(initial: ProjectDoc): EditorStore {
       canUndo: false,
       canRedo: false,
       saveStatus: 'saved',
+      cropId: null,
+
+      setCropId: (id) => {
+        if (id === get().cropId) return
+        closeGesture()
+        if (id) {
+          gestureStart = get().doc
+          set({ cropId: id, selectedIds: [id] })
+        } else set({ cropId: null, ...flags() })
+      },
+
+      cropBy: (img, dx, dy) => {
+        const id = get().cropId
+        if (!id) return
+        get().updateGesture((d) => {
+          const it = d.items.find((i) => i.id === id)
+          if (it?.kind === 'photo') it.crop = panCrop(img, it, it.crop, dx, dy)
+        })
+      },
+
+      cropZoom: (img, factor) => {
+        const id = get().cropId
+        if (!id) return
+        get().updateGesture((d) => {
+          const it = d.items.find((i) => i.id === id)
+          if (it?.kind === 'photo') it.crop = zoomCrop(img, it, it.crop, factor)
+        })
+      },
+
+      setPhoto: (itemId, photoId) =>
+        get().commit((d) => {
+          const it = d.items.find((i) => i.id === itemId)
+          if (it?.kind !== 'photo') return
+          it.photoId = photoId
+          it.crop = { focusX: 0.5, focusY: 0.5, zoom: 1 }
+        }),
+
+      swapPhotos: (aId, bId) =>
+        get().commit((d) => {
+          const a = d.items.find((i) => i.id === aId)
+          const b = d.items.find((i) => i.id === bId)
+          if (a?.kind !== 'photo' || b?.kind !== 'photo' || a === b) return
+          ;[a.photoId, b.photoId] = [b.photoId, a.photoId]
+          ;[a.crop, b.crop] = [b.crop, a.crop]
+        }),
+
+      fillEmpty: (photoIds) =>
+        get().commit((d) => {
+          const w = canvasSize(d).width
+          const empty = readingOrder(d.items.filter((i): i is PhotoItem => i.kind === 'photo' && !i.photoId && !isParked(i, w)))
+          empty.forEach((it, i) => {
+            if (i < photoIds.length) {
+              it.photoId = photoIds[i]
+              it.crop = { focusX: 0.5, focusY: 0.5, zoom: 1 }
+            }
+          })
+        }),
 
       commit: (mutate) => {
         closeGesture()
@@ -134,7 +201,7 @@ export function createEditorStore(initial: ProjectDoc): EditorStore {
         get().commit((d) => {
           d.items = d.items.filter((i) => !sel.has(i.id))
         })
-        set({ selectedIds: [] })
+        set({ selectedIds: [], cropId: null })
       },
 
       duplicateSelected: () => {

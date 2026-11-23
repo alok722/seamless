@@ -14,6 +14,7 @@ export interface EditorContextValue {
   addFiles(files: File[]): Promise<PhotoRecord[]>
   removePhoto(id: string): Promise<void>
   hiddenPhotoIds: Set<string>
+  pickPhotoFor(itemId: string): void
 }
 
 export const PHOTO_DRAG_TYPE = 'application/x-seamless-photo'

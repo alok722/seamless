@@ -3,13 +3,14 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { Layer, Rect, Stage, Transformer } from 'react-konva'
 import { canvasSize, FORMATS } from '../../model/formats'
-import { isParked } from '../../model/geometry'
+import { hitPhotoSlot, isParked } from '../../model/geometry'
 import { newPhotoItem } from '../../model/project'
 import { blurredCover } from '../../render/assets'
 import type { PhotoRecord } from '../../model/types'
 import { contentBounds, PHOTO_DRAG_TYPE, useEditor, useEditorContext, useViewport } from './editorContext'
 import { BackgroundNode } from './nodes/BackgroundNode'
 import { PhotoNode, type PhotoNodeHandlers } from './nodes/PhotoNode'
+import { CROP_OVERLAY, CropOverlay } from './CropOverlay'
 import { SlideGuides } from './SlideGuides'
 import { useThemeColors } from '../useThemeColors'
 
@@ -37,16 +38,19 @@ function useSpaceHeld() {
 }
 
 export function CanvasView() {
-  const { store, viewport, photos, images, addFiles } = useEditorContext()
+  const { store, viewport, photos, images, addFiles, pickPhotoFor } = useEditorContext()
   const colors = useThemeColors()
   const doc = useEditor((s) => s.doc)
   const selectedIds = useEditor((s) => s.selectedIds)
+  const cropId = useEditor((s) => s.cropId)
   const vp = useViewport(useShallow((s) => ({ x: s.x, y: s.y, scale: s.scale, width: s.width, height: s.height })))
   const wrapRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<Konva.Stage>(null)
   const trRef = useRef<Konva.Transformer>(null)
   const spaceHeld = useSpaceHeld()
   const { width, height } = canvasSize(doc)
+  const cropItem = cropId ? doc.items.find((i) => i.id === cropId) : undefined
+  const cropImageNode = cropItem?.kind === 'photo' && cropItem.photoId ? images.get(cropItem.photoId) : undefined
   const bg = doc.background
   const bgImage = bg.kind === 'photo' ? images.get(bg.photoId) : undefined
   const bgBlur = bg.kind === 'photo' ? bg.blur : 0
@@ -71,21 +75,40 @@ export function CanvasView() {
     const tr = trRef.current
     const stage = stageRef.current
     if (!tr || !stage) return
-    const wanted = new Set(selectedIds)
+    const wanted = new Set(cropId ? [] : selectedIds)
     const nodes = stage.find((n: Konva.Node) => n.name() === 'item' && wanted.has(n.id()))
     tr.nodes(nodes)
     tr.getLayer()?.batchDraw()
-  }, [selectedIds, doc.items, images])
+  }, [selectedIds, doc.items, images, cropId])
 
   const handlers: PhotoNodeHandlers = useMemo(
     () => ({
       onSelect: (id) => {
         if (!store.getState().selectedIds.includes(id)) store.getState().select([id])
       },
+      onDoubleClick: (id) => {
+        const it = store.getState().doc.items.find((i) => i.id === id)
+        if (it?.kind !== 'photo') return
+        if (it.photoId) store.getState().setCropId(id)
+        else pickPhotoFor(id)
+      },
       onGestureStart: () => store.getState().beginGesture(),
-      onGestureEnd: (id, node) => {
+      onGestureEnd: (id, node, alt) => {
         const w = node.width()
         const h = node.height()
+        const st = store.getState()
+        const pointer = stageRef.current?.getRelativePointerPosition()
+        if (alt && pointer) {
+          const others = st.doc.items.filter((i) => i.id !== id)
+          const target = hitPhotoSlot(others, canvasSize(st.doc).width, pointer)
+          const self = st.doc.items.find((i) => i.id === id)
+          if (target && self) {
+            node.position({ x: self.x + self.width / 2, y: self.y + self.height / 2 })
+            st.endGesture()
+            st.swapPhotos(id, target.id)
+            return
+          }
+        }
         store.getState().updateGesture((d) => {
           const it = d.items.find((i) => i.id === id)
           if (!it) return
@@ -98,7 +121,7 @@ export function CanvasView() {
         store.getState().endGesture()
       },
     }),
-    [store],
+    [store, pickPhotoFor],
   )
 
   const pointerToCanvas = (e: React.DragEvent) => {
@@ -119,18 +142,32 @@ export function CanvasView() {
   const onDrop = async (e: React.DragEvent) => {
     e.preventDefault()
     const at = pointerToCanvas(e)
+    const slot = hitPhotoSlot(doc.items, width, at)
     const photoId = e.dataTransfer.getData(PHOTO_DRAG_TYPE)
     if (photoId) {
       const p = photos.find((x) => x.id === photoId)
-      if (p) placePhotos([p], at)
+      if (p && slot) store.getState().setPhoto(slot.id, p.id)
+      else if (p) placePhotos([p], at)
       return
     }
     const files = [...e.dataTransfer.files]
-    if (files.length) placePhotos(await addFiles(files), at)
+    if (!files.length) return
+    const added = await addFiles(files)
+    if (slot && added.length && store.getState().doc.items.some((i) => i.id === slot.id)) {
+      store.getState().setPhoto(slot.id, added[0].id)
+      placePhotos(added.slice(1), at)
+    } else placePhotos(added, at)
   }
 
   const onWheel = (e: Konva.KonvaEventObject<WheelEvent>) => {
     e.evt.preventDefault()
+    const crop = store.getState().cropId
+    const cropItem = crop ? store.getState().doc.items.find((i) => i.id === crop) : undefined
+    const cropImage = cropItem?.kind === 'photo' && cropItem.photoId ? images.get(cropItem.photoId) : undefined
+    if (cropImage) {
+      store.getState().cropZoom(cropImage, Math.exp(-e.evt.deltaY * 0.0015))
+      return
+    }
     const stage = stageRef.current!
     const p = stage.getPointerPosition() ?? { x: vp.width / 2, y: vp.height / 2 }
     if (e.evt.ctrlKey || e.evt.metaKey) viewport.getState().zoomAt(Math.exp(-e.evt.deltaY * 0.01), p.x, p.y)
@@ -159,6 +196,7 @@ export function CanvasView() {
         }}
         onWheel={onWheel}
         onMouseDown={(e) => {
+          if (store.getState().cropId && e.target.name() !== CROP_OVERLAY) store.getState().setCropId(null)
           if (e.target === e.target.getStage() || e.target.name() === 'canvas-bg') store.getState().select([])
         }}
       >
@@ -172,7 +210,7 @@ export function CanvasView() {
               item={it}
               image={it.photoId ? images.get(it.photoId) : undefined}
               parked={isParked(it, width)}
-              draggable={!spaceHeld}
+              draggable={!spaceHeld && cropId !== it.id}
               handlers={handlers}
             />
             ),
@@ -182,6 +220,9 @@ export function CanvasView() {
           <SlideGuides width={width} height={height} slides={doc.slides} scale={vp.scale} />
         </Layer>
         <Layer>
+          {cropItem?.kind === 'photo' && cropImageNode && (
+            <CropOverlay item={cropItem} image={cropImageNode} scale={vp.scale} accent={colors.accent} store={store} />
+          )}
           <Transformer
             ref={trRef}
             flipEnabled={false}

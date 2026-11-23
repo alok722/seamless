@@ -31,6 +31,14 @@ export function useShortcuts(store: EditorStore, viewport: ViewportStore, enable
       const s = store.getState()
       const mod = e.metaKey || e.ctrlKey
       if (nativeControl(e.target) && !mod) return
+      if (s.cropId) {
+        if (e.key === 'Escape' || e.key === 'Enter') {
+          e.preventDefault()
+          s.setCropId(null)
+          return
+        }
+        if (!mod || !['z', '0', '=', '+', '-'].includes(e.key.toLowerCase())) return
+      }
       const key = e.key.toLowerCase()
       if (mod && key === 'z') {
         e.preventDefault()

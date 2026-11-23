@@ -3,11 +3,13 @@ import { FORMATS } from '../../model/formats'
 import { newPhotoItem } from '../../model/project'
 import { BlobImage } from '../BlobImage'
 import { PHOTO_ACCEPT } from '../../import/importPhotos'
+import { FillEmptyButton } from './FillEmptyButton'
 import { PHOTO_DRAG_TYPE, useEditor, useEditorContext } from './editorContext'
 
 export function PhotosPanel() {
   const { store, viewport, photos, addFiles, removePhoto, hiddenPhotoIds } = useEditorContext()
   const items = useEditor((s) => s.doc.items)
+  const nothingSelected = useEditor((s) => s.selectedIds.length === 0)
   const input = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
 
@@ -50,7 +52,8 @@ export function PhotosPanel() {
           }}
         />
       </div>
-      <p className="panel__hint">Drag onto the canvas, or double-click to add.</p>
+      <p className="panel__hint">Drag onto a frame to replace its photo, or onto empty canvas to add one. Double-click to add.</p>
+      {nothingSelected && <FillEmptyButton />}
       <div className="photo-grid">
         {photos.map((p) => {
           const n = used.get(p.id) ?? 0

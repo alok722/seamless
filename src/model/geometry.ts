@@ -1,5 +1,5 @@
 import { SLIDE_WIDTH } from './formats'
-import type { Crop, Item } from './types'
+import type { Crop, Item, PhotoItem } from './types'
 
 interface Size {
   width: number
@@ -55,4 +55,49 @@ export function itemsOnSlide(items: Item[], index: number, height: number): Item
     const b = rotatedBounds(it)
     return b.maxX > left && b.minX < right && b.maxY > 0 && b.minY < height
   })
+}
+
+const MAX_ZOOM = 5
+
+function clampFocus(img: Size, box: Size, crop: Crop, cx: number, cy: number): Crop {
+  const { sw, sh } = coverSourceRect(img, box, crop)
+  const hx = sw / 2 / img.width
+  const hy = sh / 2 / img.height
+  return { focusX: clamp(cx, hx, 1 - hx), focusY: clamp(cy, hy, 1 - hy), zoom: crop.zoom }
+}
+
+export function panCrop(img: Size, box: Size, crop: Crop, dx: number, dy: number): Crop {
+  if (!(img.width > 0 && img.height > 0 && box.width > 0 && box.height > 0)) return crop
+  const r = coverSourceRect(img, box, crop)
+  const k = r.sw / box.width
+  const cx = (r.sx + r.sw / 2 - dx * k) / img.width
+  const cy = (r.sy + r.sh / 2 - dy * k) / img.height
+  return clampFocus(img, box, crop, cx, cy)
+}
+
+export function zoomCrop(img: Size, box: Size, crop: Crop, factor: number): Crop {
+  if (!(img.width > 0 && img.height > 0 && box.width > 0 && box.height > 0)) return crop
+  const r = coverSourceRect(img, box, crop)
+  const zoom = clamp(Math.max(1, crop.zoom) * factor, 1, MAX_ZOOM)
+  return clampFocus(img, box, { ...crop, zoom }, (r.sx + r.sw / 2) / img.width, (r.sy + r.sh / 2) / img.height)
+}
+
+export function hitPhotoSlot(items: Item[], canvasWidth: number, p: { x: number; y: number }): PhotoItem | null {
+  for (let i = items.length - 1; i >= 0; i--) {
+    const it = items[i]
+    if (it.kind !== 'photo' || isParked(it, canvasWidth)) continue
+    const rad = (-it.rotation * Math.PI) / 180
+    const dx = p.x - (it.x + it.width / 2)
+    const dy = p.y - (it.y + it.height / 2)
+    const lx = dx * Math.cos(rad) - dy * Math.sin(rad)
+    const ly = dx * Math.sin(rad) + dy * Math.cos(rad)
+    if (Math.abs(lx) <= it.width / 2 && Math.abs(ly) <= it.height / 2) return it
+  }
+  return null
+}
+
+const ROW_BAND = 100
+
+export function readingOrder<T extends Item>(items: T[]): T[] {
+  return [...items].sort((a, b) => Math.floor(a.y / ROW_BAND) - Math.floor(b.y / ROW_BAND) || a.x - b.x)
 }
