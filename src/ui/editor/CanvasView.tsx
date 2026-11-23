@@ -3,7 +3,9 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { Layer, Rect, Stage, Transformer } from 'react-konva'
 import { canvasSize, FORMATS } from '../../model/formats'
-import { hitPhotoSlot, isParked } from '../../model/geometry'
+import { unionBounds } from '../../model/arrange'
+import { hitPhotoSlot, isParked, type Bounds } from '../../model/geometry'
+import { snap, snapTargets, type Guide, type SnapTarget } from '../../model/snap'
 import { newPhotoItem } from '../../model/project'
 import { blurredCover, stickerKey } from '../../render/assets'
 import type { PhotoRecord } from '../../model/types'
@@ -12,12 +14,14 @@ import { BackgroundNode } from './nodes/BackgroundNode'
 import { PhotoNode } from './nodes/PhotoNode'
 import { ShapeNode } from './nodes/ShapeNode'
 import { StickerNode } from './nodes/StickerNode'
-import { TextNode, type TextNodeHandlers } from './nodes/TextNode'
+import type { PhotoNodeHandlers } from './nodes/PhotoNode'
+import { TextNode } from './nodes/TextNode'
 import { TextEditOverlay } from './TextEditOverlay'
 import { scaleTextStyle } from '../../text/style'
 import { measureTextHeight } from '../../text/layout'
 import { CROP_OVERLAY, CropOverlay } from './CropOverlay'
 import { SlideGuides } from './SlideGuides'
+import { SnapGuides } from './SnapGuides'
 import { useThemeColors } from '../useThemeColors'
 
 function useSpaceHeld() {
@@ -43,6 +47,35 @@ function useSpaceHeld() {
   return held
 }
 
+function useAltHeld() {
+  const held = useRef(false)
+  useEffect(() => {
+    const track = (e: KeyboardEvent | MouseEvent) => {
+      held.current = e.altKey
+    }
+    window.addEventListener('keydown', track)
+    window.addEventListener('keyup', track)
+    window.addEventListener('mousemove', track)
+    return () => {
+      window.removeEventListener('keydown', track)
+      window.removeEventListener('keyup', track)
+      window.removeEventListener('mousemove', track)
+    }
+  }, [])
+  return held
+}
+
+interface DragState {
+  primary: string
+  ids: string[]
+  start: Map<string, Konva.Vector2d>
+  bounds: Bounds
+  targets: SnapTarget[]
+  delta: Konva.Vector2d
+}
+
+const SNAP_PX = 6
+
 const ALL_ANCHORS = ['top-left', 'top-center', 'top-right', 'middle-right', 'middle-left', 'bottom-left', 'bottom-center', 'bottom-right']
 const TEXT_ANCHORS = ['top-left', 'top-right', 'bottom-left', 'bottom-right', 'middle-left', 'middle-right']
 const CORNER_ANCHORS = ['top-left', 'top-right', 'bottom-left', 'bottom-right']
@@ -58,6 +91,9 @@ export function CanvasView() {
   const stageRef = useRef<Konva.Stage>(null)
   const trRef = useRef<Konva.Transformer>(null)
   const spaceHeld = useSpaceHeld()
+  const altHeld = useAltHeld()
+  const drag = useRef<DragState | null>(null)
+  const [guides, setGuides] = useState<Guide[]>([])
   const [editingId, setEditingId] = useState<string | null>(null)
   const editingItem = editingId ? doc.items.find((i) => i.id === editingId && i.kind === 'text') : undefined
   const editing = editingItem ? editingId : null
@@ -90,7 +126,9 @@ export function CanvasView() {
     const tr = trRef.current
     const stage = stageRef.current
     if (!tr || !stage) return
-    const wanted = new Set(cropId ? [] : selectedIds.filter((id) => id !== editing))
+    const sel = cropId ? [] : doc.items.filter((i) => selectedIds.includes(i.id) && i.id !== editing && !i.hidden)
+    const free = sel.filter((i) => !i.locked)
+    const wanted = new Set((free.length ? free : sel).map((i) => i.id))
     const nodes = stage.find((n: Konva.Node) => n.name() === 'item' && wanted.has(n.id()))
     tr.nodes(nodes)
     tr.getLayer()?.batchDraw()
@@ -110,8 +148,13 @@ export function CanvasView() {
     return () => document.fonts.removeEventListener('loadingdone', redraw)
   }, [])
 
-  const handlers: TextNodeHandlers = useMemo(
-    () => ({
+  const handlers: PhotoNodeHandlers = useMemo(() => {
+    const itemNodes = (ids: string[]) => {
+      const want = new Set(ids)
+      return stageRef.current?.find((n: Konva.Node) => n.name() === 'item' && want.has(n.id())) ?? []
+    }
+    const showGuides = (next: Guide[]) => setGuides((cur) => (JSON.stringify(cur) === JSON.stringify(next) ? cur : next))
+    return {
       onSelect: (id) => {
         if (!store.getState().selectedIds.includes(id)) store.getState().select([id])
       },
@@ -126,55 +169,107 @@ export function CanvasView() {
         if (it.photoId) store.getState().setCropId(id)
         else pickPhotoFor(id)
       },
-      onGestureStart: () => store.getState().beginGesture(),
-      onGestureEnd: (id, node, alt) => {
-        const w = node.width()
-        const h = node.height()
+      onDragStart: (id) => {
+        if (drag.current) return
         const st = store.getState()
+        const picked = st.selectedIds.includes(id) ? st.selectedIds : [id]
+        const items = st.doc.items.filter((i) => picked.includes(i.id) && !i.locked && !i.hidden)
+        if (!items.length) return
+        const ids = items.map((i) => i.id)
+        st.beginGesture()
+        drag.current = {
+          primary: id,
+          ids,
+          start: new Map(itemNodes(ids).map((n) => [n.id(), n.getAbsolutePosition()])),
+          bounds: unionBounds(items),
+          targets: snapTargets(st.doc, new Set(ids)),
+          delta: { x: 0, y: 0 },
+        }
+      },
+      dragBound: (id, pos) => {
+        const g = drag.current
+        const start = g?.start.get(id)
+        if (!g || !start) return pos
+        const k = stageRef.current?.scaleX() ?? 1
+        if (id === g.primary) {
+          let dx = (pos.x - start.x) / k
+          let dy = (pos.y - start.y) / k
+          if (altHeld.current) showGuides([])
+          else {
+            const b = g.bounds
+            const r = snap({ minX: b.minX + dx, maxX: b.maxX + dx, minY: b.minY + dy, maxY: b.maxY + dy }, g.targets, SNAP_PX / k)
+            dx += r.dx
+            dy += r.dy
+            showGuides(r.guides)
+          }
+          g.delta = { x: dx, y: dy }
+          const proxied = trRef.current?.nodes() ?? []
+          for (const n of itemNodes(g.ids)) {
+            const s0 = g.start.get(n.id())
+            if (n.id() !== id && s0 && !n.isDragging() && !proxied.includes(n)) n.setAbsolutePosition({ x: s0.x + dx * k, y: s0.y + dy * k })
+          }
+        }
+        return { x: start.x + g.delta.x * k, y: start.y + g.delta.y * k }
+      },
+      onDragEnd: (id, alt) => {
+        const g = drag.current
+        if (!g) return
+        drag.current = null
+        setGuides([])
+        const st = store.getState()
+        const self = st.doc.items.find((i) => i.id === id)
         const pointer = stageRef.current?.getRelativePointerPosition()
-        if (alt && pointer && st.doc.items.find((i) => i.id === id)?.kind === 'photo') {
-          const others = st.doc.items.filter((i) => i.id !== id)
-          const target = hitPhotoSlot(others, canvasSize(st.doc).width, pointer)
-          const self = st.doc.items.find((i) => i.id === id)
-          if (target && self) {
-            node.position({ x: self.x + self.width / 2, y: self.y + self.height / 2 })
+        if (alt && pointer && g.ids.length === 1 && self?.kind === 'photo') {
+          const target = hitPhotoSlot(
+            st.doc.items.filter((i) => i.id !== id && !i.hidden),
+            canvasSize(st.doc).width,
+            pointer,
+          )
+          if (target) {
+            itemNodes([id])[0]?.position({ x: self.x + self.width / 2, y: self.y + self.height / 2 })
             st.endGesture()
             st.swapPhotos(id, target.id)
             return
           }
         }
-        store.getState().updateGesture((d) => {
-          const it = d.items.find((i) => i.id === id)
-          if (!it) return
-          it.x = node.x() - w / 2
-          it.y = node.y() - h / 2
-          it.width = w
-          it.height = h
-          it.rotation = node.rotation()
-        })
-        store.getState().endGesture()
-      },
-      onTextScaleEnd: (id, node, k) => {
-        const cx = node.x()
-        const cy = node.y()
-        node.scale({ x: 1, y: 1 })
-        const st = store.getState()
+        const moved = new Set(g.ids)
         st.updateGesture((d) => {
-          const it = d.items.find((i) => i.id === id)
-          if (it?.kind !== 'text') return
+          for (const it of d.items)
+            if (moved.has(it.id)) {
+              it.x += g.delta.x
+              it.y += g.delta.y
+            }
+        })
+        st.endGesture()
+      },
+    }
+  }, [store, pickPhotoFor, altHeld])
+
+  const onTransformEnd = () => {
+    const st = store.getState()
+    const nodes = trRef.current?.nodes() ?? []
+    st.updateGesture((d) => {
+      for (const n of nodes) {
+        const it = d.items.find((i) => i.id === n.id())
+        if (!it) continue
+        const k = n.scaleX()
+        if (it.kind === 'text' && Math.abs(k - 1) > 1e-6) {
+          n.scale({ x: 1, y: 1 })
           const kEff = scaleTextStyle(it.style, k).fontSize / it.style.fontSize
           it.style = scaleTextStyle(it.style, kEff)
           it.width *= kEff
           it.height = measureTextHeight(it)
-          it.x = cx - it.width / 2
-          it.y = cy - it.height / 2
-          it.rotation = node.rotation()
-        })
-        st.endGesture()
-      },
-    }),
-    [store, pickPhotoFor],
-  )
+        } else {
+          it.width = n.width()
+          it.height = n.height()
+        }
+        it.x = n.x() - it.width / 2
+        it.y = n.y() - it.height / 2
+        it.rotation = n.rotation()
+      }
+    })
+    st.endGesture()
+  }
 
   const pointerToCanvas = (e: React.DragEvent) => {
     const stage = stageRef.current!
@@ -290,6 +385,7 @@ export function CanvasView() {
         </Layer>
         <Layer listening={false}>
           <SlideGuides width={width} height={height} slides={doc.slides} scale={vp.scale} />
+          <SnapGuides guides={guides} width={width} height={height} scale={vp.scale} />
         </Layer>
         <Layer>
           {cropItem?.kind === 'photo' && cropImageNode && (
@@ -304,6 +400,8 @@ export function CanvasView() {
             borderStroke={colors.accent}
             anchorStroke={colors.accent}
             enabledAnchors={anchors}
+            onTransformStart={() => store.getState().beginGesture()}
+            onTransformEnd={onTransformEnd}
             boundBoxFunc={(oldBox, box) => (Math.abs(box.width) < 10 || Math.abs(box.height) < 10 ? oldBox : box)}
           />
         </Layer>

@@ -29,7 +29,9 @@ export const StickerNode = memo(function StickerNode({
       offsetY={item.height / 2}
       rotation={item.rotation}
       opacity={item.opacity * (parked ? 0.35 : 1)}
-      draggable={draggable}
+      draggable={draggable && !item.locked}
+      listening={!item.locked}
+      dragBoundFunc={(pos) => handlers.dragBound(item.id, pos)}
       sceneFunc={(context, shape) => drawSticker(context._context, { ...item, width: shape.width(), height: shape.height() }, image)}
       hitFunc={(context, shape) => {
         context.beginPath()
@@ -37,17 +39,15 @@ export const StickerNode = memo(function StickerNode({
         context.closePath()
         context.fillStrokeShape(shape)
       }}
-      onMouseDown={() => handlers.onSelect(item.id)}
-      onDragStart={() => handlers.onGestureStart(item.id)}
-      onDragEnd={(e) => handlers.onGestureEnd(item.id, e.target, e.evt.altKey)}
-      onTransformStart={() => handlers.onGestureStart(item.id)}
+      onMouseDown={(e) => handlers.onSelect(item.id, e.evt.shiftKey)}
+      onDragStart={() => handlers.onDragStart(item.id)}
+      onDragEnd={(e) => handlers.onDragEnd(item.id, e.evt.altKey)}
       onTransform={(e) => {
         const n = e.target
         const w = Math.max(10, Math.abs(n.width() * n.scaleX()))
         const h = Math.max(10, Math.abs(n.height() * n.scaleY()))
         n.setAttrs({ scaleX: 1, scaleY: 1, width: w, height: h, offsetX: w / 2, offsetY: h / 2 })
       }}
-      onTransformEnd={(e) => handlers.onGestureEnd(item.id, e.target, false)}
     />
   )
 })
