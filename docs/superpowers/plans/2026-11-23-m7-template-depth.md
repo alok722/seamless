@@ -104,7 +104,17 @@ The same as M5, plus:
 - unit: re-id mapping;
 - e2e: back up, import twice, then edit one copy: the other copy does not change; a corrupt zip shows the error.
 
-### Task 5: Verification
+### Task 5: Equal-spacing snap (spec §7.9, missed in M4)
+
+**Files:** `src/model/snap.ts`, `SnapGuides.tsx`, tests.
+
+**Behaviour:**
+- While dragging, when the moving item's gap to a neighbour on one side would equal an existing gap between two other visible, unlocked items in the same row or column (within the threshold), snap to that gap.
+- Show distance markers on both gaps.
+
+**Tests:** snap units (equal gap left and right, no snap beyond the threshold); e2e: three photos in a row, drag the third, and its gap snaps to the first gap.
+
+### Task 6: Verification
 
 - Full unit/browser and e2e runs.
 - A fresh whole-milestone review.

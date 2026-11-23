@@ -119,3 +119,9 @@ describe('readingOrder', () => {
     expect(readingOrder(items).map((i) => i.id)).toEqual(['a', 'b', 'c'])
   })
 })
+
+test('hitPhotoSlot skips hidden frames', () => {
+  const below = item({ id: 'below', x: 0, y: 0, width: 200, height: 200 })
+  const hidden = item({ id: 'hidden', x: 0, y: 0, width: 200, height: 200, hidden: true })
+  expect(hitPhotoSlot([below, hidden], 1080, { x: 100, y: 100 })?.id).toBe('below')
+})

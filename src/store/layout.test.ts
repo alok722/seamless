@@ -249,3 +249,13 @@ test('renameItem trims and an empty name restores the default', () => {
   s.getState().undo()
   expect(byId(s, 'a').name).toBe('Hero')
 })
+
+test('reordering never splits a group', () => {
+  const s = storeOf([item({ id: 'a' }), item({ id: 'b', groupId: 'g' }), item({ id: 'c', groupId: 'g' }), item({ id: 'd' })])
+  s.getState().moveLayer(['a'], 'c', 'below')
+  expect(ids(s).join()).not.toMatch(/b,a,c/)
+  s.getState().select(['d'])
+  s.getState().bringTo(['d'], 'backward')
+  const order = ids(s)
+  expect(Math.abs(order.indexOf('b') - order.indexOf('c'))).toBe(1)
+})

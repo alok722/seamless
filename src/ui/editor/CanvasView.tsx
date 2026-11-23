@@ -20,6 +20,7 @@ import { TextNode } from './nodes/TextNode'
 import { TextEditOverlay } from './TextEditOverlay'
 import { scaleTextStyle } from '../../text/style'
 import { measureTextHeight } from '../../text/layout'
+import { transformAnchors } from './anchors'
 import { CROP_OVERLAY, CropOverlay } from './CropOverlay'
 import { SlideGuides } from './SlideGuides'
 import { SnapGuides } from './SnapGuides'
@@ -49,11 +50,11 @@ function useSpaceHeld() {
   return held
 }
 
-function useAltHeld() {
+function useSnapOff() {
   const held = useRef(false)
   useEffect(() => {
     const track = (e: KeyboardEvent | MouseEvent) => {
-      held.current = e.altKey
+      held.current = e.metaKey || e.ctrlKey
     }
     window.addEventListener('keydown', track)
     window.addEventListener('keyup', track)
@@ -78,9 +79,6 @@ interface DragState {
 
 const SNAP_PX = 6
 
-const ALL_ANCHORS = ['top-left', 'top-center', 'top-right', 'middle-right', 'middle-left', 'bottom-left', 'bottom-center', 'bottom-right']
-const TEXT_ANCHORS = ['top-left', 'top-right', 'bottom-left', 'bottom-right', 'middle-left', 'middle-right']
-const CORNER_ANCHORS = ['top-left', 'top-right', 'bottom-left', 'bottom-right']
 
 export function CanvasView() {
   const { store, viewport, photos, images, stickers, addFiles, pickPhotoFor } = useEditorContext()
@@ -93,7 +91,7 @@ export function CanvasView() {
   const stageRef = useRef<Konva.Stage>(null)
   const trRef = useRef<Konva.Transformer>(null)
   const spaceHeld = useSpaceHeld()
-  const altHeld = useAltHeld()
+  const snapOff = useSnapOff()
   const drag = useRef<DragState | null>(null)
   const [guides, setGuides] = useState<Guide[]>([])
   const [marquee, setMarquee] = useState<Bounds | null>(null)
@@ -102,10 +100,9 @@ export function CanvasView() {
   const [editingId, setEditingId] = useState<string | null>(null)
   const editingItem = editingId ? doc.items.find((i) => i.id === editingId && i.kind === 'text') : undefined
   const editing = editingItem ? editingId : null
-  const selectedKinds = new Set(selectedIds.map((id) => doc.items.find((i) => i.id === id)?.kind))
-  const anchors = selectedKinds.size !== 1 ? ALL_ANCHORS : selectedKinds.has('text') ? TEXT_ANCHORS : selectedKinds.has('sticker') ? CORNER_ANCHORS : ALL_ANCHORS
   const { width, height } = canvasSize(doc)
   const selectedItems = doc.items.filter((i) => selectedIds.includes(i.id))
+  const anchors = transformAnchors(selectedItems)
   const lockedOnly = selectedItems.length > 0 && selectedItems.every((i) => i.locked)
   const cropItem = cropId ? doc.items.find((i) => i.id === cropId) : undefined
   const cropImageNode = cropItem?.kind === 'photo' && cropItem.photoId ? images.get(cropItem.photoId) : undefined
@@ -203,7 +200,7 @@ export function CanvasView() {
         if (id === g.primary) {
           let dx = (pos.x - start.x) / k
           let dy = (pos.y - start.y) / k
-          if (altHeld.current) showGuides([])
+          if (snapOff.current) showGuides([])
           else {
             const b = g.bounds
             const r = snap({ minX: b.minX + dx, maxX: b.maxX + dx, minY: b.minY + dy, maxY: b.maxY + dy }, g.targets, SNAP_PX / k)
@@ -252,7 +249,7 @@ export function CanvasView() {
         st.endGesture()
       },
     }
-  }, [store, pickPhotoFor, altHeld])
+  }, [store, pickPhotoFor, snapOff])
 
   const startMarquee = (additive: boolean) => {
     const stage = stageRef.current

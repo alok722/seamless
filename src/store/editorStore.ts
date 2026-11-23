@@ -1,6 +1,6 @@
 import { produce } from 'immer'
 import { createStore, type StoreApi } from 'zustand/vanilla'
-import { alignItems, distributeItems, intersects, orderItems, unionBounds, withGroups, type AlignEdge, type ZOrder } from '../model/arrange'
+import { alignItems, compactGroups, distributeItems, intersects, orderItems, unionBounds, withGroups, type AlignEdge, type ZOrder } from '../model/arrange'
 import { canvasSize } from '../model/formats'
 import { isParked, panCrop, readingOrder, rotatedBounds, zoomCrop, type Bounds } from '../model/geometry'
 import { resizeProject } from '../model/project'
@@ -119,8 +119,9 @@ export function createEditorStore(initial: ProjectDoc, options: EditorOptions = 
       set({ doc: next, ...flags() })
     }
 
-    const reorderTo = (next: Item[]) => {
+    const reorderTo = (order: Item[]) => {
       const items = get().doc.items
+      const next = compactGroups(order)
       if (next.every((it, i) => it === items[i])) return
       get().commit((d) => {
         const byId = new Map(d.items.map((i) => [i.id, i]))

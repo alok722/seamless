@@ -87,6 +87,12 @@ export function distributeItems(d: ProjectDoc, ids: string[], axis: 'x' | 'y'): 
   }
 }
 
+export function compactGroups<T extends { id: string; groupId?: string }>(items: T[]): T[] {
+  const top = new Map<string, number>()
+  items.forEach((it, i) => it.groupId && top.set(it.groupId, i))
+  return items.flatMap((it, i) => (!it.groupId ? [it] : top.get(it.groupId) === i ? items.filter((m) => m.groupId === it.groupId) : []))
+}
+
 export function orderItems<T extends { id: string }>(items: T[], ids: Set<string>, to: ZOrder): T[] {
   const sel = (it: T) => ids.has(it.id)
   if (to === 'front') return [...items.filter((i) => !sel(i)), ...items.filter(sel)]

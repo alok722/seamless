@@ -85,7 +85,7 @@ export function zoomCrop(img: Size, box: Size, crop: Crop, factor: number): Crop
 export function hitPhotoSlot(items: Item[], canvasWidth: number, p: { x: number; y: number }): PhotoItem | null {
   for (let i = items.length - 1; i >= 0; i--) {
     const it = items[i]
-    if (it.kind !== 'photo' || isParked(it, canvasWidth)) continue
+    if (it.kind !== 'photo' || it.hidden || isParked(it, canvasWidth)) continue
     const rad = (-it.rotation * Math.PI) / 180
     const dx = p.x - (it.x + it.width / 2)
     const dy = p.y - (it.y + it.height / 2)
