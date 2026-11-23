@@ -1,5 +1,7 @@
 import { coverSourceRect } from '../model/geometry'
-import type { Item, PhotoItem, ProjectDoc, StickerItem, TextItem } from '../model/types'
+import type { Item, PhotoItem, ProjectDoc, ShapeItem, StickerItem, TextItem } from '../model/types'
+import { frameInsets, hashString, maskPath, roughEdge, type Insets } from './masks'
+import { drawPattern } from './patterns'
 import { layoutText, pillPadding } from '../text/layout'
 import { sizeOf, stickerKey, type Assets, type ImageSource } from './assets'
 
@@ -34,7 +36,10 @@ export function drawBackground(ctx: Ctx, doc: ProjectDoc, assets: Assets, w: num
     ctx.fillRect(0, 0, w, h)
     return
   }
-  if (bg.kind === 'pattern') return
+  if (bg.kind === 'pattern') {
+    drawPattern(ctx, bg, w, h)
+    return
+  }
   ctx.fillStyle = '#ffffff'
   ctx.fillRect(0, 0, w, h)
   if (assets.background) ctx.drawImage(assets.background, 0, 0, w, h)
@@ -44,25 +49,104 @@ export function drawBackground(ctx: Ctx, doc: ProjectDoc, assets: Assets, w: num
   }
 }
 
+const FILM = '#141210'
+const FILM_MARK = '#d98a3a'
+const KEYLINE = '#1c1c1c'
+const HOLE = '#f2efe9'
+
+function transformScale(ctx: Ctx): number {
+  const m = ctx.getTransform()
+  return Math.hypot(m.a, m.b)
+}
+
+function drawFilmDetails(ctx: Ctx, item: PhotoItem, ins: Insets) {
+  const { width: w, height: h } = item
+  const m = Math.min(w, h)
+  if (item.frame === 'filmstrip') {
+    const vertical = h >= w
+    const band = vertical ? ins.l : ins.t
+    const hole = band * 0.38
+    const pitch = hole * 1.9
+    const length = vertical ? h : w
+    ctx.fillStyle = HOLE
+    for (let t = pitch * 0.6; t < length - hole; t += pitch)
+      for (const side of [band / 2, (vertical ? w : h) - band / 2]) {
+        ctx.beginPath()
+        if (vertical) ctx.roundRect(side - hole / 2, t, hole, hole * 0.72, hole * 0.15)
+        else ctx.roundRect(t, side - hole / 2, hole * 0.72, hole, hole * 0.15)
+        ctx.fill()
+      }
+    return
+  }
+  const n = (hashString(item.id) % 36) + 1
+  ctx.fillStyle = FILM_MARK
+  ctx.font = `bold ${Math.max(6, ins.b * 0.42)}px monospace`
+  ctx.textBaseline = 'middle'
+  ctx.textAlign = 'left'
+  ctx.fillText(`${n}  ▸ ${n}A`, ins.l + m * 0.04, h - ins.b / 2)
+}
+
 export function drawPhoto(ctx: Ctx, item: PhotoItem, img: ImageSource | undefined): void {
   const { width: w, height: h } = item
   if (w <= 0 || h <= 0) return
+  const framed = item.frame !== 'none' && item.frame !== 'line'
+  const film = item.frame === 'film' || item.frame === 'filmstrip'
+  const ins = frameInsets(item.frame, w, h)
+  const iw = Math.max(1, w - ins.l - ins.r)
+  const ih = Math.max(1, h - ins.t - ins.b)
+  const outer = framed ? maskPath({ kind: 'rect' }, w, h, Math.min(item.cornerRadius, 0.04 * Math.min(w, h))) : maskPath(item.mask, w, h, item.cornerRadius)
+  const inner = framed ? (item.frame === 'film' ? roughEdge(hashString(item.id), iw, ih) : maskPath(item.mask, iw, ih, item.cornerRadius / 2)) : outer
+  const paper = film ? FILM : item.borderColor
+  if (item.shadow && (img || framed)) {
+    const k = transformScale(ctx)
+    ctx.save()
+    ctx.shadowColor = item.shadow.color
+    ctx.shadowBlur = item.shadow.blur * k
+    ctx.shadowOffsetY = item.shadow.offsetY * k
+    ctx.fillStyle = framed ? paper : '#000000'
+    ctx.fill(outer)
+    ctx.restore()
+  }
+  if (framed) {
+    ctx.fillStyle = paper
+    ctx.fill(outer)
+    if (film) drawFilmDetails(ctx, item, ins)
+  }
+  ctx.save()
+  ctx.translate(ins.l, ins.t)
   if (img) {
-    const { sx, sy, sw, sh } = coverSourceRect(sizeOf(img), item, item.crop)
+    const { sx, sy, sw, sh } = coverSourceRect(sizeOf(img), { width: iw, height: ih }, item.crop)
     if (sw > 0 && sh > 0) {
       ctx.save()
-      roundedRectPath(ctx, w, h, item.cornerRadius)
-      ctx.clip()
-      ctx.drawImage(img, sx, sy, sw, sh, 0, 0, w, h)
+      ctx.clip(inner)
+      if (item.filter === 'bw') ctx.filter = 'grayscale(1)'
+      ctx.drawImage(img, sx, sy, sw, sh, 0, 0, iw, ih)
       ctx.restore()
     }
   }
-  if (item.borderWidth > 0) {
-    const bw = Math.min(item.borderWidth, w / 2, h / 2)
-    roundedRectPath(ctx, w, h, Math.max(0, item.cornerRadius - bw / 2), bw / 2)
-    ctx.lineWidth = bw
+  if (item.borderWidth > 0 && !framed) {
+    const bw = Math.min(item.borderWidth, iw / 2, ih / 2)
+    ctx.save()
+    ctx.clip(inner)
+    ctx.lineWidth = bw * 2
     ctx.strokeStyle = item.borderColor
-    ctx.stroke()
+    ctx.stroke(inner)
+    ctx.restore()
+  }
+  if (item.frame === 'keyline') {
+    ctx.lineWidth = Math.max(1.5, 0.006 * Math.min(w, h))
+    ctx.strokeStyle = KEYLINE
+    ctx.stroke(inner)
+  }
+  ctx.restore()
+  if (item.frame === 'line') {
+    const lw = Math.max(2, 0.008 * Math.min(w, h))
+    ctx.save()
+    ctx.clip(outer)
+    ctx.lineWidth = lw * 2
+    ctx.strokeStyle = item.borderColor
+    ctx.stroke(outer)
+    ctx.restore()
   }
 }
 
@@ -123,6 +207,34 @@ export function drawSticker(ctx: Ctx, item: StickerItem, img: ImageSource | unde
   ctx.restore()
 }
 
+export function drawShape(ctx: Ctx, item: ShapeItem): void {
+  const { width: w, height: h } = item
+  if (w <= 0 || h <= 0) return
+  const k = transformScale(ctx)
+  let path: Path2D
+  if (item.shape === 'tape') {
+    const z = Math.min(h / 4, 10)
+    const pts: [number, number][] = [[0, 0], [w, 0]]
+    for (let y = z; y < h; y += z * 2) pts.push([w - z, y], [w, Math.min(h, y + z)])
+    pts.push([0, h])
+    for (let y = h - z; y > 0; y -= z * 2) pts.push([z, y], [0, Math.max(0, y - z)])
+    path = new Path2D()
+    pts.forEach(([x, y], i) => (i ? path.lineTo(x, y) : path.moveTo(x, y)))
+    path.closePath()
+  } else {
+    path = maskPath({ kind: 'torn', seed: item.seed, edges: item.shape === 'paper' ? ['top', 'right', 'bottom', 'left'] : ['top', 'bottom'] }, w, h)
+    ctx.save()
+    ctx.shadowColor = 'rgba(0,0,0,0.22)'
+    ctx.shadowBlur = 8 * k
+    ctx.shadowOffsetY = 2 * k
+    ctx.fillStyle = item.fill
+    ctx.fill(path)
+    ctx.restore()
+  }
+  ctx.fillStyle = item.fill
+  ctx.fill(path)
+}
+
 export function drawItem(ctx: Ctx, item: Item, assets: Assets): void {
   ctx.save()
   ctx.translate(item.x + item.width / 2, item.y + item.height / 2)
@@ -132,5 +244,6 @@ export function drawItem(ctx: Ctx, item: Item, assets: Assets): void {
   if (item.kind === 'photo') drawPhoto(ctx, item, item.photoId ? assets.photos.get(item.photoId) : undefined)
   else if (item.kind === 'text') drawText(ctx, item)
   else if (item.kind === 'sticker') drawSticker(ctx, item, assets.stickers.get(stickerKey(item.ref)))
+  else drawShape(ctx, item)
   ctx.restore()
 }

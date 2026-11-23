@@ -2,7 +2,8 @@ import type Konva from 'konva'
 import { memo } from 'react'
 import { Shape } from 'react-konva'
 import type { PhotoItem } from '../../../model/types'
-import { drawPhoto, roundedRectPath } from '../../../render/draw'
+import { drawPhoto } from '../../../render/draw'
+import { maskPath } from '../../../render/masks'
 
 export interface PhotoNodeHandlers {
   onSelect(id: string): void
@@ -16,9 +17,8 @@ const PLACEHOLDER_MARK = 'rgba(70, 70, 80, 0.6)'
 
 function drawPlaceholder(ctx: CanvasRenderingContext2D, item: PhotoItem) {
   const { width: w, height: h } = item
-  roundedRectPath(ctx, w, h, item.cornerRadius)
   ctx.fillStyle = PLACEHOLDER_FILL
-  ctx.fill()
+  ctx.fill(maskPath(item.mask, w, h, item.cornerRadius))
   if (item.photoId) return
   const s = Math.min(w, h, 240) * 0.18
   ctx.beginPath()
