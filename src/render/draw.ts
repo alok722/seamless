@@ -6,6 +6,7 @@ import { layoutText, pillPadding } from '../text/layout'
 import { sizeOf, stickerKey, type Assets, type ImageSource } from './assets'
 import { adjustedPatch, adjustResolution } from './adjustCache'
 import { effectiveAdjust } from './filters'
+import { canRecolor } from '../stickers/builtin'
 
 type Ctx = CanvasRenderingContext2D
 
@@ -211,10 +212,32 @@ export function drawText(ctx: Ctx, item: TextItem): void {
   lines.forEach((line, i) => ctx.fillText(line.text, x, ys[i]))
 }
 
-export function drawSticker(ctx: Ctx, item: StickerItem, img: ImageSource | undefined): void {
-  if (!img) return
-  const { width: iw, height: ih } = sizeOf(img)
+const tinted = new WeakMap<ImageSource, Map<string, HTMLCanvasElement>>()
+
+function tintedImage(img: ImageSource, tint: string): HTMLCanvasElement {
+  let byTint = tinted.get(img)
+  if (!byTint) tinted.set(img, (byTint = new Map()))
+  const hit = byTint.get(tint)
+  if (hit) return hit
+  const { width, height } = sizeOf(img)
+  const c = document.createElement('canvas')
+  c.width = width
+  c.height = height
+  const t = c.getContext('2d')!
+  t.drawImage(img, 0, 0)
+  t.globalCompositeOperation = 'source-in'
+  t.fillStyle = tint
+  t.fillRect(0, 0, width, height)
+  if (byTint.size >= 8) byTint.delete(byTint.keys().next().value!)
+  byTint.set(tint, c)
+  return c
+}
+
+export function drawSticker(ctx: Ctx, item: StickerItem, source: ImageSource | undefined): void {
+  if (!source) return
+  const { width: iw, height: ih } = sizeOf(source)
   if (iw <= 0 || ih <= 0) return
+  const img = item.tint && canRecolor(item.ref) ? tintedImage(source, item.tint) : source
   const k = Math.min(item.width / iw, item.height / ih)
   const w = iw * k
   const h = ih * k
@@ -227,9 +250,56 @@ export function drawSticker(ctx: Ctx, item: StickerItem, img: ImageSource | unde
   ctx.restore()
 }
 
+function drawBasicShape(ctx: Ctx, item: ShapeItem): void {
+  const { width: w, height: h } = item
+  const sw = item.stroke && item.stroke.width > 0 ? item.stroke.width : 0
+  if (item.shape === 'line' || item.shape === 'arrow') {
+    if (!item.stroke || !sw) return
+    const head = item.shape === 'arrow' ? Math.min(3 * sw, w) : 0
+    ctx.strokeStyle = ctx.fillStyle = item.stroke.color
+    ctx.lineWidth = sw
+    ctx.lineCap = 'round'
+    ctx.beginPath()
+    ctx.moveTo(sw / 2, h / 2)
+    ctx.lineTo(head ? Math.max(sw / 2, w - head + 1) : w - sw / 2, h / 2)
+    ctx.stroke()
+    if (head) {
+      ctx.beginPath()
+      ctx.moveTo(w, h / 2)
+      ctx.lineTo(w - head, h / 2 - head / 2)
+      ctx.lineTo(w - head, h / 2 + head / 2)
+      ctx.closePath()
+      ctx.fill()
+    }
+    return
+  }
+  const path = (inset: number) => {
+    if (item.shape === 'rect') roundedRectPath(ctx, w, h, Math.max(0, (item.cornerRadius ?? 0) - inset), inset)
+    else {
+      ctx.beginPath()
+      ctx.ellipse(w / 2, h / 2, Math.max(0, w / 2 - inset), Math.max(0, h / 2 - inset), 0, 0, Math.PI * 2)
+    }
+  }
+  if (item.fill !== 'none') {
+    path(0)
+    ctx.fillStyle = item.fill
+    ctx.fill()
+  }
+  if (item.stroke && sw) {
+    path(sw / 2)
+    ctx.strokeStyle = item.stroke.color
+    ctx.lineWidth = sw
+    ctx.stroke()
+  }
+}
+
 export function drawShape(ctx: Ctx, item: ShapeItem): void {
   const { width: w, height: h } = item
   if (w <= 0 || h <= 0) return
+  if (item.shape === 'rect' || item.shape === 'ellipse' || item.shape === 'line' || item.shape === 'arrow') {
+    drawBasicShape(ctx, item)
+    return
+  }
   const k = transformScale(ctx)
   let path: Path2D
   if (item.shape === 'tape') {

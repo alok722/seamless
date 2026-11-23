@@ -75,15 +75,18 @@ export interface PhotoItem extends BaseItem {
 
 export interface ShapeItem extends BaseItem {
   kind: 'shape'
-  shape: 'torn-strip' | 'paper' | 'tape'
+  shape: 'torn-strip' | 'paper' | 'tape' | 'rect' | 'ellipse' | 'line' | 'arrow'
   fill: string
   seed: number
+  stroke?: { color: string; width: number }
+  cornerRadius?: number
 }
 
 export interface TextStyle {
   fontFamily: string
   fontSize: number
   fontWeight: 400 | 700
+  italic?: boolean
   color: string
   align: 'left' | 'center' | 'right'
   letterSpacing: number
@@ -100,12 +103,13 @@ export interface TextItem extends BaseItem {
   style: TextStyle
 }
 
-export type StickerRef = { set: 'emoji'; code: string } | { set: 'builtin'; id: string }
+export type StickerRef = { set: 'emoji'; code: string } | { set: 'builtin'; id: string } | { set: 'user'; id: string }
 
 export interface StickerItem extends BaseItem {
   kind: 'sticker'
   ref: StickerRef
   flipX: boolean
+  tint?: string
 }
 
 export type Item = PhotoItem | TextItem | StickerItem | ShapeItem

@@ -5,12 +5,14 @@ import './text/fonts'
 import './styles.css'
 import App from './App.tsx'
 import { requestPersistentStorage } from './storage/persist'
+import { registerUserFonts } from './text/userFonts'
 import { applyTheme, readTheme } from './theme'
 import { usePersistence } from './ui/persistence'
 
 applyTheme(readTheme())
 
 void requestPersistentStorage().then((granted) => usePersistence.getState().set(granted))
+void registerUserFonts().catch(() => undefined)
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

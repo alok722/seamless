@@ -1,3 +1,5 @@
+import { unzipSync } from 'fflate'
+import { readFileSync } from 'node:fs'
 import { expect, type Page } from '@playwright/test'
 
 export async function resetDb(page: Page) {
@@ -81,6 +83,45 @@ export async function dragItem(page: Page, index: number, d: { dx: number; dy: n
   await page.mouse.move(c.x + d.dx / 2, c.y + d.dy / 2, { steps: 5 })
   await page.mouse.move(c.x + d.dx, c.y + d.dy, { steps: 5 })
   await page.mouse.up()
+}
+
+export async function stagePixel(page: Page, cx: number, cy: number) {
+  return page.evaluate(
+    ([x, y]) => {
+      const w = window as unknown as {
+        Konva: { stages: { toCanvas(o: { pixelRatio: number }): HTMLCanvasElement }[] }
+        __editorViewport: { x: number; y: number; scale: number }
+      }
+      const vp = w.__editorViewport
+      const c = w.Konva.stages[0].toCanvas({ pixelRatio: 1 })
+      const d = c.getContext('2d')!.getImageData(Math.round(vp.x + x * vp.scale), Math.round(vp.y + y * vp.scale), 1, 1).data
+      return [d[0], d[1], d[2]]
+    },
+    [cx, cy],
+  )
+}
+
+export async function exportPng(page: Page): Promise<Record<string, Uint8Array>> {
+  await page.getByTestId('export-open').click()
+  await page.getByTestId('export-format').selectOption('png')
+  const dl = page.waitForEvent('download')
+  await page.getByTestId('export-go').click()
+  return unzipSync(readFileSync((await (await dl).path())!))
+}
+
+export async function pngPixels(page: Page, png: Uint8Array, points: [number, number][]): Promise<number[][]> {
+  return page.evaluate(
+    async ([b, pts]) => {
+      const bmp = await createImageBitmap(new Blob([new Uint8Array(b as number[])], { type: 'image/png' }))
+      const c = document.createElement('canvas')
+      c.width = bmp.width
+      c.height = bmp.height
+      const ctx = c.getContext('2d')!
+      ctx.drawImage(bmp, 0, 0)
+      return (pts as [number, number][]).map(([x, y]) => [...ctx.getImageData(Math.round(x), Math.round(y), 1, 1).data])
+    },
+    [[...png], points] as const,
+  )
 }
 
 export async function itemCornerOnScreen(page: Page, index: number, corner: 'br' | 'tl') {

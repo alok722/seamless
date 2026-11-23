@@ -27,6 +27,7 @@ import { TextPanel } from './TextPanel'
 import { ElementsPanel } from './ElementsPanel'
 import { LayersPanel } from './LayersPanel'
 import { ensureFonts } from '../../text/fonts'
+import { registerUserFonts } from '../../text/userFonts'
 import { measureTextHeight } from '../../text/layout'
 import { SlideControls } from './SlideControls'
 import { TopBar } from './TopBar'
@@ -229,7 +230,7 @@ function EditorLoaded({ initialDoc, initialPhotos }: { initialDoc: ProjectDoc; i
 type LoadState = { doc: ProjectDoc; photos: PhotoRecord[] } | null | undefined | Error | 'locked'
 
 async function loadProject(id: string) {
-  const [stored, photos] = await Promise.all([getProject(id), getPhotos(id)])
+  const [stored, photos] = await Promise.all([getProject(id), getPhotos(id), registerUserFonts().catch(() => undefined)])
   const doc = stored && newerOf(stored, readJournal(id))
   if (doc && doc !== stored && (await saveExistingProject(doc))) clearJournal(id, doc.modifiedAt)
   return doc ? { doc, photos } : null

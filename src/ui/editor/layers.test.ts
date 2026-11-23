@@ -39,3 +39,8 @@ test('rows list items top first with group members indented under one group row'
     'a',
   ])
 })
+
+test('basic shapes and uploaded stickers have names', () => {
+  const doc = { ...createProject(), items: [{ ...shape('a'), shape: 'arrow' as const }, sticker('u', { set: 'user', id: 'x' })] }
+  expect(doc.items.map((i) => layerName(i, doc))).toEqual(['Arrow', 'My sticker'])
+})

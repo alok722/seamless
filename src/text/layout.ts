@@ -9,7 +9,7 @@ export interface TextLayout {
 }
 
 export function fontOf(style: TextStyle): string {
-  return `${style.fontWeight} ${style.fontSize}px "${style.fontFamily}"`
+  return `${style.italic ? 'italic ' : ''}${style.fontWeight} ${style.fontSize}px "${style.fontFamily}"`
 }
 
 export function pillPadding(style: TextStyle): number {

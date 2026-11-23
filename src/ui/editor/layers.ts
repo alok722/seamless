@@ -5,7 +5,7 @@ import { EMOJI } from '../../stickers/emoji'
 
 export type LayerRow = { kind: 'item'; id: string; item: Item; depth: 0 | 1 } | { kind: 'group'; groupId: string; ids: string[] }
 
-const SHAPE_NAMES = { 'torn-strip': 'Torn paper', paper: 'Paper card', tape: 'Tape' } as const
+const SHAPE_NAMES = { 'torn-strip': 'Torn paper', paper: 'Paper card', tape: 'Tape', rect: 'Rectangle', ellipse: 'Circle', line: 'Line', arrow: 'Arrow' } as const
 
 const capital = (s: string) => s.replace(/^./, (c) => c.toUpperCase())
 
@@ -16,6 +16,7 @@ export function layerName(item: Item, doc: ProjectDoc): string {
   if (item.kind === 'shape') return SHAPE_NAMES[item.shape]
   const ref = item.ref
   if (ref.set === 'builtin') return BUILTIN_STICKERS.find((s) => s.id === ref.id)?.label ?? 'Sticker'
+  if (ref.set === 'user') return 'My sticker'
   return capital(EMOJI.find((e) => e.u === ref.code)?.n ?? 'Emoji')
 }
 

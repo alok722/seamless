@@ -1,46 +1,115 @@
-import { Search } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { ImagePlus, Search, X } from 'lucide-react'
+import { useMemo, useRef, useState } from 'react'
 import type { ShapeItem, StickerItem, StickerRef } from '../../model/types'
 import { drawShape } from '../../render/draw'
+import { deleteSticker, listStickers } from '../../storage/assetsRepo'
+import type { UserStickerRecord } from '../../storage/db'
+import { BlobImage } from '../BlobImage'
 import { MiniCanvas } from '../MiniCanvas'
-import { BUILTIN_STICKERS } from '../../stickers/builtin'
+import { notifyFailures } from '../notices'
+import { BUILTIN_STICKERS, STICKER_PACKS } from '../../stickers/builtin'
 import { EMOJI, EMOJI_CATEGORIES, searchEmoji } from '../../stickers/emoji'
+import { importStickerFile, STICKER_ACCEPT } from '../../stickers/userStickers'
 import { useEditorContext } from './editorContext'
 import { freeSpot, slideCenterNearView } from './placement'
 
 const STICKER_SIZE = 240
 
-const SHAPES: { shape: ShapeItem['shape']; label: string; fill: string; width: number; height: number }[] = [
+type ShapeDef = { shape: ShapeItem['shape']; label: string; fill: string; width: number; height: number; stroke?: ShapeItem['stroke'] }
+
+const SHAPES: ShapeDef[] = [
   { shape: 'torn-strip', label: 'Torn paper strip', fill: '#f4efe6', width: 900, height: 120 },
   { shape: 'paper', label: 'Paper card', fill: '#f6f1e7', width: 600, height: 700 },
   { shape: 'tape', label: 'Tape', fill: 'rgba(232,217,181,0.85)', width: 220, height: 64 },
 ]
 
-const previewShape = (s: (typeof SHAPES)[number]) => (ctx: CanvasRenderingContext2D, w: number, h: number) => {
+const BASIC_SHAPES: ShapeDef[] = [
+  { shape: 'rect', label: 'Rectangle', fill: '#e4ddd0', width: 400, height: 300 },
+  { shape: 'ellipse', label: 'Circle', fill: '#e4ddd0', width: 320, height: 320 },
+  { shape: 'line', label: 'Line', fill: 'none', width: 500, height: 40, stroke: { color: '#1c1c1c', width: 8 } },
+  { shape: 'arrow', label: 'Arrow', fill: 'none', width: 500, height: 80, stroke: { color: '#1c1c1c', width: 8 } },
+]
+
+const previewShape = (s: ShapeDef) => (ctx: CanvasRenderingContext2D, w: number, h: number) => {
   const k = Math.min((w - 8) / s.width, (h - 8) / s.height)
   ctx.translate((w - s.width * k) / 2, (h - s.height * k) / 2)
   ctx.scale(k, k)
-  drawShape(ctx, { id: s.shape, kind: 'shape', shape: s.shape, fill: s.fill, seed: 3, x: 0, y: 0, width: s.width, height: s.height, rotation: 0, opacity: 1, origin: 'user' })
+  const stroke = s.stroke && { ...s.stroke, width: Math.max(s.stroke.width, 3 / k) }
+  drawShape(ctx, { id: s.shape, kind: 'shape', shape: s.shape, fill: s.fill, seed: 3, x: 0, y: 0, width: s.width, height: s.height, rotation: 0, opacity: 1, origin: 'user', stroke })
 }
 const PREVIEWS = SHAPES.map(previewShape)
+const BASIC_PREVIEWS = BASIC_SHAPES.map(previewShape)
+
+function MyStickers({ onAdd }: { onAdd(s: UserStickerRecord): void }) {
+  const stickers = useLiveQuery(listStickers)
+  const input = useRef<HTMLInputElement>(null)
+  const upload = async (files: File[]) => {
+    const failed: { name: string; reason: string }[] = []
+    for (const f of files)
+      try {
+        await importStickerFile(f)
+      } catch (err) {
+        failed.push({ name: f.name, reason: (err as Error).message })
+      }
+    notifyFailures(failed)
+  }
+  return (
+    <>
+      <input
+        ref={input}
+        type="file"
+        hidden
+        multiple
+        accept={STICKER_ACCEPT}
+        data-testid="my-sticker-input"
+        onChange={(e) => {
+          const files = [...(e.target.files ?? [])]
+          e.target.value = ''
+          void upload(files)
+        }}
+      />
+      <button className="btn btn--block" data-testid="my-sticker-upload" onClick={() => input.current?.click()}>
+        <ImagePlus size={15} strokeWidth={1.75} /> Upload stickers
+      </button>
+      <p className="panel__hint">PNG, SVG or WebP, up to 5 MB each. They stay on this device.</p>
+      {stickers && stickers.length === 0 && <p className="panel__hint">No stickers yet.</p>}
+      <div className="sticker-grid">
+        {stickers?.map((s) => (
+          <div key={s.id} className="my-sticker">
+            <button className="sticker-cell" data-testid={`my-sticker-add-${s.id}`} title={s.name} aria-label={`Add ${s.name}`} onClick={() => onAdd(s)}>
+              <BlobImage blob={s.blob} draggable={false} />
+            </button>
+            <button className="my-sticker__delete" data-testid={`my-sticker-delete-${s.id}`} aria-label={`Remove ${s.name}`} title="Remove" onClick={() => void deleteSticker(s.id)}>
+              <X size={12} strokeWidth={2} />
+            </button>
+          </div>
+        ))}
+      </div>
+    </>
+  )
+}
 
 export function ElementsPanel() {
   const { store, viewport } = useEditorContext()
-  const [tab, setTab] = useState<'stickers' | 'emoji'>('stickers')
+  const [tab, setTab] = useState<'stickers' | 'emoji' | 'mine'>('stickers')
   const [query, setQuery] = useState('')
+  const [pack, setPack] = useState('all')
   const [category, setCategory] = useState(EMOJI_CATEGORIES[0])
   const shown = useMemo(() => (query.trim() ? searchEmoji(query) : EMOJI.filter((e) => e.c === category)), [query, category])
 
-  const add = (ref: StickerRef) => {
+  const add = (ref: StickerRef, w = 1, h = 1) => {
+    const width = (STICKER_SIZE * w) / Math.max(w, h)
+    const height = (STICKER_SIZE * h) / Math.max(w, h)
     const c = slideCenterNearView(store, viewport)
-    const at = freeSpot(store, c.x - STICKER_SIZE / 2, c.y - STICKER_SIZE / 2)
+    const at = freeSpot(store, c.x - width / 2, c.y - height / 2)
     const item: StickerItem = {
       id: crypto.randomUUID(),
       kind: 'sticker',
       x: at.x,
       y: at.y,
-      width: STICKER_SIZE,
-      height: STICKER_SIZE,
+      width,
+      height,
       rotation: 0,
       opacity: 1,
       origin: 'user',
@@ -51,7 +120,7 @@ export function ElementsPanel() {
     store.getState().select([item.id])
   }
 
-  const addShape = (s: (typeof SHAPES)[number]) => {
+  const addShape = (s: ShapeDef) => {
     const c = slideCenterNearView(store, viewport)
     const at = freeSpot(store, c.x - s.width / 2, c.y - s.height / 2)
     const item: ShapeItem = {
@@ -67,6 +136,7 @@ export function ElementsPanel() {
       rotation: 0,
       opacity: 1,
       origin: 'user',
+      ...(s.stroke && { stroke: s.stroke }),
     }
     store.getState().addItems([item])
     store.getState().select([item.id])
@@ -82,9 +152,20 @@ export function ElementsPanel() {
         <button role="radio" className="segmented__item" aria-checked={tab === 'emoji'} data-testid="elements-tab-emoji" onClick={() => setTab('emoji')}>
           Emoji
         </button>
+        <button role="radio" className="segmented__item" aria-checked={tab === 'mine'} data-testid="elements-tab-mine" onClick={() => setTab('mine')}>
+          Mine
+        </button>
       </div>
       {tab === 'stickers' ? (
         <>
+        <h3>Shapes</h3>
+        <div className="shape-row">
+          {BASIC_SHAPES.map((s, i) => (
+            <button key={s.shape} className="sticker-cell" data-testid={`shape-${s.shape}`} title={s.label} aria-label={s.label} onClick={() => addShape(s)}>
+              <MiniCanvas width={56} height={56} draw={BASIC_PREVIEWS[i]} />
+            </button>
+          ))}
+        </div>
         <h3>Paper and tape</h3>
         <div className="shape-row">
           {SHAPES.map((s, i) => (
@@ -94,14 +175,23 @@ export function ElementsPanel() {
           ))}
         </div>
         <h3>Stickers</h3>
+        <div className="chips chips--tight" role="group" aria-label="Sticker packs">
+          {['all', ...STICKER_PACKS].map((p) => (
+            <button key={p} className="chip" data-testid={`sticker-pack-${p}`} aria-pressed={pack === p} onClick={() => setPack(p)}>
+              {p[0].toUpperCase() + p.slice(1)}
+            </button>
+          ))}
+        </div>
         <div className="sticker-grid">
-          {BUILTIN_STICKERS.map((s) => (
+          {BUILTIN_STICKERS.filter((s) => pack === 'all' || s.pack === pack).map((s) => (
             <button key={s.id} className="sticker-cell" data-testid={`sticker-${s.id}`} title={s.label} aria-label={s.label} onClick={() => add({ set: 'builtin', id: s.id })}>
               <img src={s.url} alt="" draggable={false} />
             </button>
           ))}
         </div>
         </>
+      ) : tab === 'mine' ? (
+        <MyStickers onAdd={(s) => add({ set: 'user', id: s.id }, s.width, s.height)} />
       ) : (
         <>
           <label className="panel-search">

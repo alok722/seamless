@@ -1694,13 +1694,16 @@ a {
 
 .icon-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
+  gap: 6px 2px;
   margin: 8px 0;
 }
 
-.icon-row__gap {
-  flex: 1;
+.icon-row__group {
+  display: flex;
+  gap: 2px;
+  margin-left: auto;
 }
 
 .field--stack {
@@ -1750,6 +1753,34 @@ a {
 .sticker-cell:hover,
 .emoji-cell:hover {
   border-color: var(--line-strong);
+}
+
+.my-sticker {
+  position: relative;
+  display: grid;
+}
+
+.my-sticker__delete {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  opacity: 0;
+}
+
+.my-sticker:hover .my-sticker__delete,
+.my-sticker:focus-within .my-sticker__delete {
+  opacity: 1;
 }
 
 .sticker-cell img,
