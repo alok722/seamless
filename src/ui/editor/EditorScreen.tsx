@@ -25,6 +25,7 @@ import { PropertiesPanel } from './PropertiesPanel'
 import { TemplatesPanel } from './TemplatesPanel'
 import { TextPanel } from './TextPanel'
 import { ElementsPanel } from './ElementsPanel'
+import { LayersPanel } from './LayersPanel'
 import { ensureFonts } from '../../text/fonts'
 import { measureTextHeight } from '../../text/layout'
 import { SlideControls } from './SlideControls'
@@ -34,7 +35,7 @@ import { useStickerImages } from './useStickerImages'
 import { useShortcuts } from './useShortcuts'
 import { createViewportStore } from './viewportStore'
 
-const PANELS: PanelKey[] = ['templates', 'photos', 'text', 'elements', 'background']
+const PANELS: PanelKey[] = ['templates', 'photos', 'text', 'elements', 'background', 'layers']
 const THUMB_HEIGHT = 160
 
 async function thumbnail(doc: ProjectDoc, images: Map<string, ImageBitmap>, stickers: Map<string, HTMLCanvasElement>): Promise<Blob | null> {
@@ -194,6 +195,7 @@ function EditorLoaded({ initialDoc, initialPhotos }: { initialDoc: ProjectDoc; i
           {panel === 'text' && <TextPanel />}
           {panel === 'elements' && <ElementsPanel />}
           {panel === 'background' && <BackgroundPanel />}
+          {panel === 'layers' && <LayersPanel />}
           <main className="editor__center">
             <CanvasView />
             <SlideControls />

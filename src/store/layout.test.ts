@@ -226,3 +226,26 @@ test('fillEmpty skips hidden slots', () => {
   expect(byId(s, 'v')).toMatchObject({ photoId: 'p1' })
   expect(byId(s, 'h')).toMatchObject({ photoId: null })
 })
+
+test('moveLayer places items above or below a target in one undo step', () => {
+  const s = storeOf(['a', 'b', 'c', 'd'].map((id) => item({ id })))
+  s.getState().moveLayer(['a'], 'c', 'above')
+  expect(ids(s)).toEqual(['b', 'c', 'a', 'd'])
+  s.getState().moveLayer(['d'], 'b', 'below')
+  expect(ids(s)).toEqual(['d', 'b', 'c', 'a'])
+  s.getState().moveLayer(['b', 'c'], 'a', 'above')
+  expect(ids(s)).toEqual(['d', 'a', 'b', 'c'])
+  s.getState().moveLayer(['b'], 'b', 'above')
+  s.getState().undo()
+  expect(ids(s)).toEqual(['d', 'b', 'c', 'a'])
+})
+
+test('renameItem trims and an empty name restores the default', () => {
+  const s = storeOf([item({ id: 'a' })])
+  s.getState().renameItem('a', '  Hero  ')
+  expect(byId(s, 'a').name).toBe('Hero')
+  s.getState().renameItem('a', ' ')
+  expect(byId(s, 'a').name).toBeUndefined()
+  s.getState().undo()
+  expect(byId(s, 'a').name).toBe('Hero')
+})

@@ -18,6 +18,7 @@ export interface BaseItem {
   groupId?: string
   locked?: boolean
   hidden?: boolean
+  name?: string
 }
 
 export type Edge = 'top' | 'right' | 'bottom' | 'left'

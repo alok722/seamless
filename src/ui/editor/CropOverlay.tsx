@@ -25,6 +25,7 @@ export function CropOverlay({
   const r = coverSourceRect(image, item, item.crop)
   const k = w / r.sw
   const rad = (-item.rotation * Math.PI) / 180
+  const fx = item.flipX ? -1 : 1
 
   const onDown = (e: Konva.KonvaEventObject<MouseEvent>) => {
     e.cancelBubble = true
@@ -34,7 +35,7 @@ export function CropOverlay({
       const dx = (ev.clientX - last.current.x) / scale
       const dy = (ev.clientY - last.current.y) / scale
       last.current = { x: ev.clientX, y: ev.clientY }
-      store.getState().cropBy(image, dx * Math.cos(rad) - dy * Math.sin(rad), dx * Math.sin(rad) + dy * Math.cos(rad))
+      store.getState().cropBy(image, fx * (dx * Math.cos(rad) - dy * Math.sin(rad)), dx * Math.sin(rad) + dy * Math.cos(rad))
     }
     const up = () => {
       last.current = null
@@ -46,7 +47,7 @@ export function CropOverlay({
   }
 
   return (
-    <Group x={item.x + w / 2} y={item.y + h / 2} offsetX={w / 2} offsetY={h / 2} rotation={item.rotation}>
+    <Group x={item.x + w / 2} y={item.y + h / 2} offsetX={w / 2} offsetY={h / 2} rotation={item.rotation} scaleX={fx}>
       <Shape
         listening={false}
         sceneFunc={(context) => {

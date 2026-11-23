@@ -29,6 +29,7 @@ export function ContextMenu({ x, y, at, onClose }: { x: number; y: number; at: {
   const ref = useRef<HTMLDivElement>(null)
   const [pos, setPos] = useState({ x, y })
   const [alignOpen, setAlignOpen] = useState(false)
+  const subRef = useRef<HTMLDivElement>(null)
   const selected = useEditor(useShallow((s) => s.doc.items.filter((i) => s.selectedIds.includes(i.id))))
   const s = store.getState()
   const has = selected.length > 0
@@ -44,6 +45,14 @@ export function ContextMenu({ x, y, at, onClose }: { x: number; y: number; at: {
     const r = el.getBoundingClientRect()
     setPos({ x: Math.max(8, Math.min(x, window.innerWidth - r.width - 8)), y: Math.max(8, Math.min(y, window.innerHeight - r.height - 8)) })
   }, [x, y])
+
+  useLayoutEffect(() => {
+    const el = subRef.current
+    if (!el) return
+    const r = el.getBoundingClientRect()
+    if (r.bottom > window.innerHeight - 8) el.style.top = `${window.innerHeight - 8 - r.bottom - 5}px`
+    if (r.right > window.innerWidth - 8) el.classList.add('ctx--sub-left')
+  }, [alignOpen])
 
   useEffect(() => {
     const down = (e: MouseEvent) => {
@@ -136,7 +145,7 @@ export function ContextMenu({ x, y, at, onClose }: { x: number; y: number; at: {
             <ChevronRight size={14} strokeWidth={1.75} aria-hidden />
           </button>
           {alignOpen && (
-            <div className="ctx ctx--sub" role="menu" aria-label="Align">
+            <div ref={subRef} className="ctx ctx--sub" role="menu" aria-label="Align">
               <div className="ctx__group">
                 {ALIGN.map((a) => item({ key: `align-${a.edge}`, label: a.label, run: () => s.align(a.edge, to) }, true))}
               </div>

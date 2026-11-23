@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { Crop, FlipHorizontal2, Replace, Shuffle } from 'lucide-react'
+import { Crop, FlipHorizontal2, Group, Lock, LockOpen, Replace, Shuffle, Ungroup } from 'lucide-react'
+import { useShallow } from 'zustand/react/shallow'
 import { canvasSize, FORMATS } from '../../model/formats'
 import type { FrameStyle, Mask, PhotoItem, ProjectDoc, ShapeItem, StickerItem } from '../../model/types'
 import { maskPath } from '../../render/masks'
 import { MiniCanvas } from '../MiniCanvas'
+import { AlignBar } from './AlignBar'
+import { toggleLock } from './commands'
 import { useEditor, useEditorContext } from './editorContext'
 import { ColorField } from './fields/ColorField'
 import { FillEmptyButton } from './FillEmptyButton'
@@ -99,23 +102,24 @@ function withPhoto(d: ProjectDoc, id: string, f: (it: PhotoItem) => void) {
   if (it?.kind === 'photo') f(it)
 }
 
-function Arrange({ id }: { id: string }) {
+function Arrange() {
   const { store } = useEditorContext()
   const s = store.getState()
   return (
     <>
+      <AlignBar />
       <h3>Arrange</h3>
       <div className="btn-row">
-        <button className="btn" data-testid="layer-front" onClick={() => s.reorder(id, 'front')}>
+        <button className="btn" data-testid="layer-front" onClick={() => s.bringTo(s.selectedIds, 'front')}>
           To front
         </button>
-        <button className="btn" data-testid="layer-forward" onClick={() => s.reorder(id, 'forward')}>
+        <button className="btn" data-testid="layer-forward" onClick={() => s.bringTo(s.selectedIds, 'forward')}>
           Forward
         </button>
-        <button className="btn" data-testid="layer-backward" onClick={() => s.reorder(id, 'backward')}>
+        <button className="btn" data-testid="layer-backward" onClick={() => s.bringTo(s.selectedIds, 'backward')}>
           Backward
         </button>
-        <button className="btn" data-testid="layer-back" onClick={() => s.reorder(id, 'back')}>
+        <button className="btn" data-testid="layer-back" onClick={() => s.bringTo(s.selectedIds, 'back')}>
           To back
         </button>
       </div>
@@ -182,6 +186,10 @@ function ItemProps({ item }: { item: PhotoItem }) {
           <input type="checkbox" data-testid="prop-bw" checked={item.filter === 'bw'} onChange={(e) => s.updateItems([item.id], { filter: e.target.checked ? 'bw' : 'none' })} />
           Black and white
         </label>
+        <label className="toggle">
+          <input type="checkbox" data-testid="prop-flip-photo" checked={!!item.flipX} onChange={(e) => s.updateItems([item.id], { flipX: e.target.checked })} />
+          Flip horizontally
+        </label>
       </div>
       <SliderField
         label="Corner radius"
@@ -212,7 +220,7 @@ function ItemProps({ item }: { item: PhotoItem }) {
         value={item.opacity}
         mutate={(d, v) => withPhoto(d, item.id, (it) => (it.opacity = v))}
       />
-      <Arrange id={item.id} />
+      <Arrange />
     </>
   )
 }
@@ -253,7 +261,7 @@ function StickerProps({ item }: { item: StickerItem }) {
           if (it) it.opacity = v
         }}
       />
-      <Arrange id={item.id} />
+      <Arrange />
     </>
   )
 }
@@ -300,7 +308,36 @@ function ShapeProps({ item }: { item: ShapeItem }) {
           if (it) it.opacity = v
         }}
       />
-      <Arrange id={item.id} />
+      <Arrange />
+    </>
+  )
+}
+
+function MultiProps() {
+  const { store } = useEditorContext()
+  const selected = useEditor(useShallow((s) => s.doc.items.filter((i) => s.selectedIds.includes(i.id))))
+  const s = store.getState()
+  const groups = new Set(selected.map((i) => i.groupId))
+  const oneGroup = groups.size === 1 && !groups.has(undefined)
+  const locked = selected.every((i) => i.locked)
+  return (
+    <>
+      <h2>{oneGroup ? `Group of ${selected.length}` : `${selected.length} items`}</h2>
+      <div className="btn-row btn-row--tight">
+        {oneGroup ? (
+          <button className="btn" data-testid="prop-ungroup" onClick={() => s.ungroup()}>
+            <Ungroup size={15} strokeWidth={1.75} /> Ungroup
+          </button>
+        ) : (
+          <button className="btn" data-testid="prop-group" onClick={() => s.group()}>
+            <Group size={15} strokeWidth={1.75} /> Group
+          </button>
+        )}
+        <button className="btn" data-testid="prop-lock" aria-pressed={locked} onClick={() => toggleLock(store)}>
+          {locked ? <Lock size={15} strokeWidth={1.75} /> : <LockOpen size={15} strokeWidth={1.75} />} {locked ? 'Unlock' : 'Lock'}
+        </button>
+      </div>
+      <Arrange />
     </>
   )
 }
@@ -330,9 +367,12 @@ function ProjectProps() {
 
 export function PropertiesPanel() {
   const selected = useEditor((s) => (s.selectedIds.length === 1 ? s.doc.items.find((i) => i.id === s.selectedIds[0]) : undefined))
+  const many = useEditor((s) => s.selectedIds.length > 1)
   return (
     <aside className="panel panel--right">
-      {selected?.kind === 'photo' ? (
+      {many ? (
+        <MultiProps />
+      ) : selected?.kind === 'photo' ? (
         <ItemProps key={selected.id} item={selected} />
       ) : selected?.kind === 'shape' ? (
         <ShapeProps key={selected.id} item={selected} />
@@ -341,7 +381,7 @@ export function PropertiesPanel() {
       ) : selected?.kind === 'text' ? (
         <>
           <TextProps key={selected.id} item={selected} />
-          <Arrange id={selected.id} />
+          <Arrange />
         </>
       ) : (
         <ProjectProps />

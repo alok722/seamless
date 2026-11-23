@@ -49,6 +49,8 @@ export interface EditorState {
   copySelection(): ClipboardData
   paste(data: ClipboardData, at?: { x: number; y: number }): void
   bringTo(ids: string[], to: ZOrder): void
+  moveLayer(ids: string[], targetId: string, place: 'above' | 'below'): void
+  renameItem(id: string, name: string): void
   flipSelected(): void
   addItems(items: Item[]): void
   updateItem(id: string, patch: Partial<PhotoItem>): void
@@ -114,6 +116,15 @@ export function createEditorStore(initial: ProjectDoc, options: EditorOptions = 
       if (next === prev) return
       history.push(prev)
       set({ doc: next, ...flags() })
+    }
+
+    const reorderTo = (next: Item[]) => {
+      const items = get().doc.items
+      if (next.every((it, i) => it === items[i])) return
+      get().commit((d) => {
+        const byId = new Map(d.items.map((i) => [i.id, i]))
+        d.items = next.map((i) => byId.get(i.id)!)
+      })
     }
 
     const restore = (step: (current: ProjectDoc) => ProjectDoc | null) => {
@@ -334,13 +345,25 @@ export function createEditorStore(initial: ProjectDoc, options: EditorOptions = 
         set({ selectedIds: copies.map((c) => c.id), cropId: null })
       },
 
-      bringTo: (ids, to) => {
+      bringTo: (ids, to) => reorderTo(orderItems(get().doc.items, new Set(ids), to)),
+
+      moveLayer: (ids, targetId, place) => {
+        const sel = new Set(ids)
         const items = get().doc.items
-        const next = orderItems(items, new Set(ids), to)
-        if (next.every((it, i) => it === items[i])) return
+        const rest = items.filter((i) => !sel.has(i.id))
+        const t = rest.findIndex((i) => i.id === targetId)
+        if (t < 0) return
+        const at = place === 'above' ? t + 1 : t
+        reorderTo([...rest.slice(0, at), ...items.filter((i) => sel.has(i.id)), ...rest.slice(at)])
+      },
+
+      renameItem: (id, name) => {
+        const trimmed = name.trim()
         get().commit((d) => {
-          const byId = new Map(d.items.map((i) => [i.id, i]))
-          d.items = next.map((i) => byId.get(i.id)!)
+          const it = d.items.find((i) => i.id === id)
+          if (!it) return
+          if (trimmed) it.name = trimmed
+          else delete it.name
         })
       },
 
