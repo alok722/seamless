@@ -40,10 +40,23 @@ export async function state(page: Page): Promise<EditorSnapshot> {
   })
 }
 
+async function stableViewport(page: Page) {
+  const read = () =>
+    page.evaluate(() => JSON.stringify((window as unknown as { __editorViewport?: unknown }).__editorViewport ?? null))
+  let prev = ''
+  for (let i = 0; i < 50; i++) {
+    const cur = await read()
+    if (cur !== 'null' && cur === prev) return JSON.parse(cur) as { x: number; y: number; scale: number }
+    prev = cur
+    await page.waitForTimeout(100)
+  }
+  throw new Error('viewport never settled')
+}
+
 async function itemCenterOnScreen(page: Page, index: number) {
   const s = await state(page)
   const it = s.doc.items[index]
-  const vp = await page.evaluate(() => (window as unknown as { __editorViewport: { x: number; y: number; scale: number } }).__editorViewport)
+  const vp = await stableViewport(page)
   const box = (await page.getByTestId('stage').boundingBox())!
   return {
     x: box.x + vp.x + (it.x + it.width / 2) * vp.scale,
@@ -73,7 +86,7 @@ export async function dragItem(page: Page, index: number, d: { dx: number; dy: n
 export async function itemCornerOnScreen(page: Page, index: number, corner: 'br' | 'tl') {
   const s = await state(page)
   const it = s.doc.items[index]
-  const vp = await page.evaluate(() => (window as unknown as { __editorViewport: { x: number; y: number; scale: number } }).__editorViewport)
+  const vp = await stableViewport(page)
   const box = (await page.getByTestId('stage').boundingBox())!
   const cx = corner === 'br' ? it.x + it.width : it.x
   const cy = corner === 'br' ? it.y + it.height : it.y
