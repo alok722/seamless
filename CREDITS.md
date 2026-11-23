@@ -26,6 +26,7 @@ The built-in sticker packs (`src/stickers/builtin/*.svg`) are original drawings 
 | Permanent Marker (`@fontsource/permanent-marker`) | Apache-2.0 | https://fontsource.org/fonts/permanent-marker |
 | Pacifico (`@fontsource/pacifico`) | OFL-1.1 | https://fontsource.org/fonts/pacifico |
 | Space Mono, upright and italic (`@fontsource/space-mono`) | OFL-1.1 | https://fontsource.org/fonts/space-mono |
+| Background skies and textures (`public/backgrounds/library/`, cropped and resized; each entry's page is in `src/backgrounds/library.json`) | CC0 | Poly Haven, https://polyhaven.com |
 
 The test fixture `tests/fixtures/Pacifico Upload.woff2` is an unmodified copy of the Pacifico latin 400 file from `@fontsource/pacifico` (OFL-1.1), renamed to exercise font uploads.
 
