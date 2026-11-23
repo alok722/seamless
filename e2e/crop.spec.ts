@@ -70,6 +70,7 @@ test('dragging a frame onto another swaps them', async ({ page }) => {
 
 test('double-click empty frame fills it from the file chooser', async ({ page }) => {
   await newProjectWith(page, wide)
+  const chooser = page.waitForEvent('filechooser')
   await page.evaluate(() =>
     (window as unknown as { __editor: { getState(): { commit(f: (d: { items: { photoId: string | null }[] }) => void): void } } }).__editor
       .getState()
@@ -78,7 +79,6 @@ test('double-click empty frame fills it from the file chooser', async ({ page })
       }),
   )
   const c = await itemCenterOnScreen(page, 0)
-  const chooser = page.waitForEvent('filechooser')
   await page.mouse.dblclick(c.x, c.y)
   await (await chooser).setFiles(['tests/fixtures/split.png'])
   await expect.poll(async () => (await photo(page, 0)).photoId).not.toBeNull()
