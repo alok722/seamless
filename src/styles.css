@@ -266,6 +266,31 @@ a {
   background: var(--surface-2);
 }
 
+button.topnav__link {
+  font: inherit;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+button.topnav__link:disabled {
+  cursor: progress;
+  opacity: 0.6;
+}
+
+.home__error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 24px;
+  padding: 8px 8px 8px 14px;
+  border: 1px solid var(--warn-line);
+  border-radius: var(--radius-sm);
+  background: var(--warn-bg);
+  color: var(--warn-text);
+}
+
 .home__main {
   flex: 1;
   width: 100%;

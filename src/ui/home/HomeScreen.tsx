@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Search, ShieldCheck } from 'lucide-react'
+import { ArchiveRestore, Search, ShieldCheck, X } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Link, useLocation } from 'wouter'
 import { FORMATS } from '../../model/formats'
@@ -10,6 +10,7 @@ import { useTitle } from '../useTitle'
 import { useImportProgress, withImportProgress } from '../importProgress'
 import { useNotices } from '../notices'
 import { usePersistence } from '../persistence'
+import { BACKUP_ACCEPT, importBackup, InvalidBackupError } from '../../storage/backup'
 import { listProjects, saveProject } from '../../storage/projectsRepo'
 import { ThemeToggle } from '../ThemeToggle'
 import { NewCarousel } from './NewCarousel'
@@ -42,6 +43,9 @@ export function HomeScreen() {
   const [filter, setFilter] = useState('')
   const depth = useRef(0)
   const persisted = usePersistence((s) => s.persisted)
+  const backupInput = useRef<HTMLInputElement>(null)
+  const [restoring, setRestoring] = useState(false)
+  const [backupError, setBackupError] = useState<string | null>(null)
   useTitle(null)
 
   const setFormat = (f: Format) => {
@@ -59,6 +63,21 @@ export function HomeScreen() {
       if (id) navigate(`/p/${id}?panel=templates`)
     } catch (err) {
       useNotices.getState().push(`Could not create project: ${err instanceof Error ? err.message : String(err)}`)
+    }
+  }
+
+  const restore = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    setBackupError(null)
+    setRestoring(true)
+    try {
+      await importBackup(file)
+    } catch (err) {
+      setBackupError(err instanceof InvalidBackupError ? err.message : `Could not import backup: ${err instanceof Error ? err.message : String(err)}`)
+    } finally {
+      setRestoring(false)
     }
   }
 
@@ -111,12 +130,24 @@ export function HomeScreen() {
             <Link href="/templates" className="topnav__link">
               Templates
             </Link>
+            <button className="topnav__link" data-testid="import-backup" disabled={restoring} onClick={() => backupInput.current?.click()}>
+              <ArchiveRestore size={15} strokeWidth={2} aria-hidden="true" /> {restoring ? 'Importing…' : 'Import backup'}
+            </button>
+            <input ref={backupInput} type="file" accept={BACKUP_ACCEPT} hidden data-testid="import-backup-input" onChange={(e) => void restore(e)} />
             <ThemeToggle />
           </nav>
         </div>
       </header>
 
       <main className="home__main">
+        {backupError && (
+          <p className="home__error" role="alert" data-testid="backup-error">
+            {backupError}
+            <button className="btn btn--ghost btn--icon" aria-label="Dismiss" onClick={() => setBackupError(null)}>
+              <X size={14} strokeWidth={2} />
+            </button>
+          </p>
+        )}
         <section className="hero" aria-labelledby="hero-title">
           <h1 className="hero__title" id="hero-title">
             Carousels that swipe like one photo.

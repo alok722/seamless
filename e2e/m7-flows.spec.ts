@@ -8,7 +8,7 @@ test.beforeEach(async ({ page }) => {
 })
 
 type Item = { id: string; kind: string; photoId: string | null; x: number; y: number; width: number; filter?: string; text?: string }
-type Doc = { slides: number; templateRef: { templateId: string } | null; items: Item[] }
+type Doc = { id: string; slides: number; templateRef: { templateId: string } | null; items: Item[] }
 const doc = async (page: Page) => (await state(page)).doc as unknown as Doc
 const where = (d: Doc) => d.items.map((i) => `${i.id}@${Math.round(i.x)},${Math.round(i.y)}`)
 
@@ -87,6 +87,54 @@ test('a saved template fills 7 photos into a 10 slot layout in a new project', a
   await tpl.hover()
   await page.locator('[data-testid^="tpl-delete-user:"]').click()
   await expect(tpl).toHaveCount(0)
+})
+
+async function importBackupFile(page: Page, file: string) {
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByTestId('import-backup').click()
+  await (await chooser).setFiles(file)
+}
+
+test('a backup imported twice gives two independent projects', async ({ page }) => {
+  await newProjectWith(page, ten.slice(0, 3))
+  const original = await doc(page)
+  await page.goto('/')
+  const dl = page.waitForEvent('download')
+  await page.getByTestId('card-backup').click()
+  const download = await dl
+  expect(download.suggestedFilename()).toBe('Untitled.seamless')
+  const file = (await download.path())!
+  await importBackupFile(page, file)
+  await expect(page.getByTestId('project-card')).toHaveCount(2)
+  await importBackupFile(page, file)
+  await expect(page.getByTestId('project-card')).toHaveCount(3)
+
+  const hrefs = await page.locator('[data-testid="project-card"] .pcard__name').evaluateAll((els) => els.map((e) => e.getAttribute('href')!))
+  const copies = hrefs.filter((h) => !h.endsWith(original.id))
+  expect(copies).toHaveLength(2)
+
+  await page.goto(copies[0])
+  const a = await doc(page)
+  expect(a.items).toHaveLength(original.items.length)
+  expect(a.items.some((i) => original.items.some((j) => j.id === i.id || j.photoId === i.photoId))).toBe(false)
+  await selectItem(page, 0)
+  await page.keyboard.press('Delete')
+  await expect.poll(async () => (await doc(page)).items.length).toBe(original.items.length - 1)
+  await expect.poll(async () => (await state(page)).saveStatus).toBe('saved')
+  await page.waitForTimeout(600)
+
+  await page.goto(copies[1])
+  const b = await doc(page)
+  expect(b.items).toHaveLength(original.items.length)
+  expect(b.items.filter((i) => i.photoId)).toHaveLength(3)
+  expect(b.items.some((i) => a.items.some((j) => j.id === i.id || (i.photoId && j.photoId === i.photoId)))).toBe(false)
+})
+
+test('a damaged backup shows an error and adds nothing', async ({ page }) => {
+  await page.goto('/')
+  await importBackupFile(page, 'tests/fixtures/notes.pdf')
+  await expect(page.getByTestId('backup-error')).toContainText('not a Seamless backup')
+  await expect(page.getByTestId('project-card')).toHaveCount(0)
 })
 
 test('4 to 3 slides parks items, exports 3 slides and a parked item drags back', async ({ page }) => {
