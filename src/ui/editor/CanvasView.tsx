@@ -41,22 +41,23 @@ export function CanvasView() {
   const wrapRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<Konva.Stage>(null)
   const trRef = useRef<Konva.Transformer>(null)
-  const fitted = useRef(false)
   const spaceHeld = useSpaceHeld()
   const { width, height } = canvasSize(doc)
 
   useEffect(() => {
     const el = wrapRef.current!
     const ro = new ResizeObserver(() => {
+      if (el.clientWidth === 0 || el.clientHeight === 0) return
       viewport.getState().setContainer(el.clientWidth, el.clientHeight)
-      if (!fitted.current && el.clientWidth > 0) {
-        fitted.current = true
-        viewport.getState().fit(contentBounds(store.getState().doc))
-      }
+      viewport.getState().refitIfAuto(contentBounds(store.getState().doc))
     })
     ro.observe(el)
     return () => ro.disconnect()
   }, [store, viewport])
+
+  useEffect(() => {
+    viewport.getState().refitIfAuto(contentBounds(store.getState().doc))
+  }, [width, height, viewport, store])
 
   useEffect(() => {
     const tr = trRef.current

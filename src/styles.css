@@ -35,6 +35,7 @@ a {
   padding: 6px 12px;
   font: inherit;
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .btn:hover:not(:disabled) {
@@ -388,7 +389,7 @@ a {
 
 .editor__center {
   flex: 1;
-  min-width: 0;
+  min-width: 360px;
   display: flex;
   flex-direction: column;
 }

@@ -7,6 +7,8 @@ export interface ViewportState {
   y: number
   width: number
   height: number
+  auto: boolean
+  refitIfAuto(bounds: Bounds): void
   setContainer(width: number, height: number): void
   setPosition(x: number, y: number): void
   panBy(dx: number, dy: number): void
@@ -28,14 +30,18 @@ export function createViewportStore() {
     y: 0,
     width: 0,
     height: 0,
+    auto: true,
+    refitIfAuto: (b) => {
+      if (get().auto) get().fit(b)
+    },
     setContainer: (width, height) => set({ width, height }),
-    setPosition: (x, y) => set({ x, y }),
-    panBy: (dx, dy) => set((s) => ({ x: s.x + dx, y: s.y + dy })),
+    setPosition: (x, y) => set({ x, y, auto: false }),
+    panBy: (dx, dy) => set((s) => ({ x: s.x + dx, y: s.y + dy, auto: false })),
     zoomAt: (factor, px, py) => {
       const { scale, x, y } = get()
       const next = clampScale(scale * factor)
       const k = next / scale
-      set({ scale: next, x: px - (px - x) * k, y: py - (py - y) * k })
+      set({ scale: next, x: px - (px - x) * k, y: py - (py - y) * k, auto: false })
     },
     zoomCenter: (factor) => {
       const { width, height } = get()
@@ -46,7 +52,7 @@ export function createViewportStore() {
       const bw = Math.max(1, b.maxX - b.minX)
       const bh = Math.max(1, b.maxY - b.minY)
       const scale = clampScale(Math.min((width - 2 * MARGIN) / bw, (height - 2 * MARGIN) / bh))
-      set({ scale, x: (width - bw * scale) / 2 - b.minX * scale, y: (height - bh * scale) / 2 - b.minY * scale })
+      set({ scale, x: (width - bw * scale) / 2 - b.minX * scale, y: (height - bh * scale) / 2 - b.minY * scale, auto: true })
     },
   }))
 }

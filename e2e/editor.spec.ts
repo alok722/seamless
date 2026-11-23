@@ -143,3 +143,17 @@ test('corner handle resizes and dragging past the opposite corner never collapse
   await page.keyboard.press('ControlOrMeta+z')
   await expect.poll(async () => (await state(page)).doc.items[0].width).toBeCloseTo(grown.width, 0)
 })
+
+test('canvas refits when the window is resized', async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 900 })
+  await newProjectWith(page, four)
+  await state(page)
+  await page.setViewportSize({ width: 1000, height: 800 })
+  await expect
+    .poll(async () => {
+      const vp = await page.evaluate(() => (window as unknown as { __editorViewport: { x: number; scale: number } }).__editorViewport)
+      const box = (await page.getByTestId('stage').boundingBox())!
+      return vp.x >= 0 && vp.x + 2160 * vp.scale <= box.width
+    })
+    .toBe(true)
+})
