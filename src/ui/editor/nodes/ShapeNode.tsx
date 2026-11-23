@@ -1,8 +1,10 @@
 import { memo } from 'react'
 import { Shape } from 'react-konva'
 import type { ShapeItem } from '../../../model/types'
-import { drawShape } from '../../../render/draw'
+import { drawShape, shapeHitPath } from '../../../render/draw'
 import type { PhotoNodeHandlers } from './PhotoNode'
+
+const HIT_BAND = 24
 
 export const ShapeNode = memo(function ShapeNode({ item, parked, draggable, handlers }: { item: ShapeItem; parked: boolean; draggable: boolean; handlers: PhotoNodeHandlers }) {
   return (
@@ -22,10 +24,9 @@ export const ShapeNode = memo(function ShapeNode({ item, parked, draggable, hand
       dragBoundFunc={(pos) => handlers.dragBound(item.id, pos)}
       sceneFunc={(context, shape) => drawShape(context._context, { ...item, width: shape.width(), height: shape.height() })}
       hitFunc={(context, shape) => {
-        context.beginPath()
-        context.rect(0, 0, shape.width(), shape.height())
-        context.closePath()
-        context.fillStrokeShape(shape)
+        const ctx = context._context
+        ctx.fillStyle = shape.colorKey
+        ctx.fill(shapeHitPath({ ...item, width: shape.width(), height: shape.height() }, HIT_BAND))
       }}
       onMouseDown={(e) => handlers.onSelect(item.id, e.evt.shiftKey)}
       onDragStart={() => handlers.onDragStart(item.id)}

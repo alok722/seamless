@@ -30,7 +30,7 @@ export async function addUserFont(file: File): Promise<UserFontRecord> {
   const ext = file.name.toLowerCase().split('.').pop() ?? ''
   if (!['ttf', 'otf', 'woff', 'woff2'].includes(ext)) throw new Error('not a TTF, OTF, WOFF or WOFF2 file')
   if (file.size > MAX_FONT_BYTES) throw new Error('larger than 10 MB')
-  const base = file.name.slice(0, -(ext.length + 1)).trim() || 'My font'
+  const base = file.name.slice(0, -(ext.length + 1)).replace(/["\\]/g, '').trim() || 'My font'
   const used = new Set([...FONTS.map((f) => f.family), ...(await listFonts()).map((f) => f.family)].map((f) => f.toLowerCase()))
   let family = base
   for (let n = 2; used.has(family.toLowerCase()); n++) family = `${base} ${n}`

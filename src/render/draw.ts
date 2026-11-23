@@ -250,18 +250,48 @@ export function drawSticker(ctx: Ctx, item: StickerItem, source: ImageSource | u
   ctx.restore()
 }
 
+export function shapeHitPath(item: ShapeItem, band: number): Path2D {
+  const { width: w, height: h } = item
+  const sw = item.stroke?.width ?? 0
+  const p = new Path2D()
+  if (item.shape === 'line' || item.shape === 'arrow') {
+    const t = Math.min(h, Math.max(band, sw, item.shape === 'arrow' ? 3 * sw : 0))
+    p.rect(0, (h - t) / 2, w, t)
+    return p
+  }
+  if ((item.shape !== 'rect' && item.shape !== 'ellipse') || item.fill !== 'none') {
+    p.rect(0, 0, w, h)
+    return p
+  }
+  const t = Math.min(Math.min(w, h) / 2, Math.max(band, sw))
+  if (item.shape === 'ellipse') {
+    p.ellipse(w / 2, h / 2, w / 2, h / 2, 0, 0, Math.PI * 2)
+    p.moveTo(w / 2 + Math.max(0, w / 2 - t), h / 2)
+    p.ellipse(w / 2, h / 2, Math.max(0, w / 2 - t), Math.max(0, h / 2 - t), 0, 0, Math.PI * 2, true)
+    return p
+  }
+  p.rect(0, 0, w, h)
+  p.moveTo(t, t)
+  p.lineTo(t, h - t)
+  p.lineTo(w - t, h - t)
+  p.lineTo(w - t, t)
+  p.closePath()
+  return p
+}
+
 function drawBasicShape(ctx: Ctx, item: ShapeItem): void {
   const { width: w, height: h } = item
   const sw = item.stroke && item.stroke.width > 0 ? item.stroke.width : 0
   if (item.shape === 'line' || item.shape === 'arrow') {
     if (!item.stroke || !sw) return
-    const head = item.shape === 'arrow' ? Math.min(3 * sw, w) : 0
+    const lw = Math.min(sw, h)
+    const head = item.shape === 'arrow' ? Math.min(3 * lw, w, h) : 0
     ctx.strokeStyle = ctx.fillStyle = item.stroke.color
-    ctx.lineWidth = sw
+    ctx.lineWidth = lw
     ctx.lineCap = 'round'
     ctx.beginPath()
-    ctx.moveTo(sw / 2, h / 2)
-    ctx.lineTo(head ? Math.max(sw / 2, w - head + 1) : w - sw / 2, h / 2)
+    ctx.moveTo(lw / 2, h / 2)
+    ctx.lineTo(head ? Math.max(lw / 2, w - head + 1) : w - lw / 2, h / 2)
     ctx.stroke()
     if (head) {
       ctx.beginPath()

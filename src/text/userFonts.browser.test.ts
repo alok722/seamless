@@ -33,3 +33,8 @@ test('registerUserFonts adds stored fonts to the document once', async () => {
   expect(loaded('Stored Face')).toBe(true)
   expect([...document.fonts].filter((f) => f.family.replace(/"/g, '') === 'Stored Face')).toHaveLength(1)
 })
+
+test('quotes and backslashes in a file name never reach the font family', async () => {
+  const a = await addUserFont(await file('My "Hand\\\\Made".woff2'))
+  expect(a.family).toBe('My HandMade')
+})
