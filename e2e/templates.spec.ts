@@ -1,0 +1,114 @@
+import { expect, test } from '@playwright/test'
+import { newProjectWith, resetDb, state } from './helpers'
+
+const ten = Array.from({ length: 10 }, () => 'tests/fixtures/gradient.jpg')
+
+test.beforeEach(async ({ page }) => {
+  await resetDb(page)
+})
+
+type Doc = { slides: number; templateRef: { templateId: string } | null; items: { kind: string; photoId: string | null; x: number; y: number }[] }
+const doc = async (page: import('@playwright/test').Page) => (await state(page)).doc as unknown as Doc
+
+test('photos-first opens templates panel with a template applied', async ({ page }) => {
+  await newProjectWith(page, ten)
+  await expect(page.getByTestId('templates-panel')).toBeVisible()
+  expect((await doc(page)).templateRef).not.toBeNull()
+  expect(await page.locator('[data-testid^="tpl-"][data-testid*=":"]').count()).toBeGreaterThanOrEqual(30)
+})
+
+test('clicking another template reflows the same photos and undo restores', async ({ page }) => {
+  await newProjectWith(page, ten)
+  const before = await doc(page)
+  const ids = (d: Doc) => d.items.map((i) => i.photoId).filter(Boolean).sort()
+  await page.getByTestId('tpl-grid:0').click()
+  await expect.poll(async () => (await doc(page)).templateRef?.templateId).toBe('grid:0')
+  const after = await doc(page)
+  expect(ids(after)).toEqual(ids(before))
+  expect(after.items.map((i) => `${Math.round(i.x)},${Math.round(i.y)}`)).not.toEqual(before.items.map((i) => `${Math.round(i.x)},${Math.round(i.y)}`))
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect.poll(async () => (await doc(page)).templateRef?.templateId).toBe(before.templateRef?.templateId)
+  const pos = (d: Doc) => d.items.map((i) => `${i.photoId}@${Math.round(i.x)},${Math.round(i.y)}`)
+  expect(pos(await doc(page))).toEqual(pos(before))
+})
+
+test('removed photos are not pulled back in', async ({ page }) => {
+  await newProjectWith(page, ten)
+  const framed = new Set((await doc(page)).items.map((i) => i.photoId))
+  await page.getByTestId('rail-photos').click()
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByTestId('add-photos').click()
+  await (await chooser).setFiles(['tests/fixtures/red.png'])
+  await expect(page.getByTestId('photo-thumb')).toHaveCount(11)
+  const extra = page.getByTestId('photo-thumb').last()
+  await extra.hover()
+  await extra.getByRole('button', { name: /Remove/ }).click()
+  await expect(page.getByTestId('photo-thumb')).toHaveCount(10)
+  await page.getByTestId('rail-templates').click()
+  await page.getByTestId('tpl-grid:0').click()
+  await expect.poll(async () => (await doc(page)).templateRef?.templateId).toBe('grid:0')
+  const after = await doc(page)
+  expect(after.items.filter((i) => i.photoId)).toHaveLength(10)
+  expect(new Set(after.items.map((i) => i.photoId))).toEqual(framed)
+})
+
+test('template-first creates empty frames that fill from new photos', async ({ page }) => {
+  await page.getByTestId('new-from-template').click()
+  await expect(page).toHaveURL(/\/templates/)
+  await page.locator('[data-testid^="tb-"][data-testid*=":"]').first().click()
+  await expect(page).toHaveURL(/\/p\/.*panel=photos/)
+  const d = await doc(page)
+  expect(d.items.length).toBe(10)
+  expect(d.items.every((i) => i.photoId === null)).toBe(true)
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByTestId('add-photos').click()
+  await (await chooser).setFiles(['tests/fixtures/red.jpg', 'tests/fixtures/red.png', 'tests/fixtures/gradient.jpg'])
+  await page.getByTestId('prop-fill-empty').click()
+  await expect.poll(async () => (await doc(page)).items.filter((i) => i.photoId).length).toBe(3)
+})
+
+test('style filter narrows the list', async ({ page }) => {
+  await newProjectWith(page, ten)
+  await page.getByTestId('tpl-filter-film').click()
+  const ids = await page.locator('[data-testid^="tpl-"][data-testid*=":"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')))
+  expect(ids.length).toBeGreaterThan(0)
+  expect(ids.every((id) => id!.startsWith('tpl-film:'))).toBe(true)
+})
+
+test('clicking the current template again changes nothing', async ({ page }) => {
+  await newProjectWith(page, ten)
+  await page.getByTestId('tpl-filter-staggered').click()
+  await page.getByTestId('tpl-staggered:0').click()
+  await expect.poll(async () => (await doc(page)).templateRef?.templateId).toBe('staggered:0')
+  const pos = (d: Doc) => d.items.map((i) => `${i.photoId}@${Math.round(i.x)},${Math.round(i.y)}`).sort()
+  const once = pos(await doc(page))
+  await page.getByTestId('tpl-staggered:0').click()
+  await page.waitForTimeout(300)
+  expect(pos(await doc(page))).toEqual(once)
+  await expect(page.getByTestId('tpl-staggered:0')).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('shuffle keeps the current template after a slide change', async ({ page }) => {
+  await newProjectWith(page, ten)
+  const before = (await doc(page)).templateRef!.templateId
+  await page.getByTestId('slide-remove').click()
+  await expect.poll(async () => (await doc(page)).slides).toBe(3)
+  await page.getByTestId('tpl-shuffle').click()
+  await expect.poll(async () => (await doc(page)).templateRef?.templateId).toBe(before)
+  expect((await doc(page)).items.filter((i) => i.photoId)).toHaveLength(10)
+})
+
+test('template-first project keeps all its frames when switching templates', async ({ page }) => {
+  await page.getByTestId('new-from-template').click()
+  await page.locator('[data-testid^="tb-"][data-testid*=":"]').first().click()
+  await expect(page).toHaveURL(/\/p\//)
+  await page.getByTestId('rail-templates').click()
+  await page.locator('[data-testid^="tpl-"][data-testid*=":"]').nth(3).click()
+  await expect.poll(async () => (await doc(page)).items.filter((i) => i.kind === 'photo').length).toBe(10)
+})
+
+test('panel query is cleared after opening', async ({ page }) => {
+  await newProjectWith(page, ten)
+  await expect(page).not.toHaveURL(/panel=/)
+  await expect(page.getByTestId('templates-panel')).toBeVisible()
+})

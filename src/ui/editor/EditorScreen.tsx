@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'wouter'
+import { Link, useLocation, useSearch } from 'wouter'
 import { importFiles, PHOTO_ACCEPT } from '../../import/importPhotos'
 import type { PhotoRecord, ProjectDoc } from '../../model/types'
 import { usedPhotoIds } from '../../model/project'
@@ -20,11 +20,14 @@ import { ExportDialog } from './ExportDialog'
 import { LeftRail, type PanelKey } from './LeftRail'
 import { PhotosPanel } from './PhotosPanel'
 import { PropertiesPanel } from './PropertiesPanel'
+import { TemplatesPanel } from './TemplatesPanel'
 import { SlideControls } from './SlideControls'
 import { TopBar } from './TopBar'
 import { usePhotoImages } from './usePhotoImages'
 import { useShortcuts } from './useShortcuts'
 import { createViewportStore } from './viewportStore'
+
+const PANELS: PanelKey[] = ['templates', 'photos', 'background']
 
 function thumbnail(doc: ProjectDoc, images: Map<string, ImageBitmap>): Promise<Blob | null> {
   try {
@@ -39,7 +42,16 @@ function EditorLoaded({ initialDoc, initialPhotos }: { initialDoc: ProjectDoc; i
   const [store] = useState(() => createEditorStore(initialDoc))
   const [viewport] = useState(createViewportStore)
   const [photos, setPhotos] = useState(initialPhotos)
-  const [panel, setPanel] = useState<PanelKey | null>('photos')
+  const search = useSearch()
+  const [location, navigate] = useLocation()
+  const [panel, setPanel] = useState<PanelKey | null>(() => {
+    const asked = new URLSearchParams(search).get('panel') as PanelKey | null
+    return asked && PANELS.includes(asked) ? asked : 'photos'
+  })
+
+  useEffect(() => {
+    if (search) navigate(location, { replace: true })
+  }, [search, location, navigate])
   const [hidden, setHidden] = useState<Set<string>>(() => new Set())
   const hiddenRef = useRef(new Set<string>())
   const [exporting, setExporting] = useState(false)
@@ -142,6 +154,7 @@ function EditorLoaded({ initialDoc, initialPhotos }: { initialDoc: ProjectDoc; i
         <TopBar onExport={() => setExporting(true)} inert={exporting} />
         <div className="editor__body" inert={exporting}>
           <LeftRail open={panel} onToggle={(k) => setPanel((p) => (p === k ? null : k))} />
+          {panel === 'templates' && <TemplatesPanel />}
           {panel === 'photos' && <PhotosPanel />}
           {panel === 'background' && <BackgroundPanel />}
           <main className="editor__center">

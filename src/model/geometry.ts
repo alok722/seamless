@@ -98,6 +98,6 @@ export function hitPhotoSlot(items: Item[], canvasWidth: number, p: { x: number;
 
 const ROW_BAND = 100
 
-export function readingOrder<T extends Item>(items: T[]): T[] {
+export function readingOrder<T extends { x: number; y: number }>(items: T[]): T[] {
   return [...items].sort((a, b) => Math.floor(a.y / ROW_BAND) - Math.floor(b.y / ROW_BAND) || a.x - b.x)
 }

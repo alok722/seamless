@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { createProject } from '../model/project'
 import { item } from '../model/testHelpers'
 import type { Item, ProjectDoc, TextItem } from '../model/types'
-import { applyTemplate, photoOrder } from './apply'
+import { listTemplates } from './catalog'
+import { applyTemplate, photoOrder, templatePhotos } from './apply'
 import type { TemplateOption } from './types'
 
 function option(n: number, extra: Partial<TemplateOption['layout']> = {}, id = 'grid:0'): TemplateOption {
@@ -102,5 +103,43 @@ describe('photoOrder', () => {
   it('reads current slots first, then the rest, skipping photos not allowed', () => {
     const d = doc([item({ photoId: 'c', x: 500 }), item({ photoId: 'a', x: 0 }), item({ photoId: 'hidden', x: 900 })])
     expect(photoOrder(d, ['a', 'b', 'c', 'd'])).toEqual(['a', 'c', 'b', 'd'])
+  })
+})
+
+describe('re-applying a template', () => {
+  it('keeps every photo in its frame for every catalog template', () => {
+    const bad: string[] = []
+    for (const [n, slides] of [
+      [5, 2],
+      [10, 4],
+      [20, 6],
+    ]) {
+      const ids = Array.from({ length: n }, (_, i) => `p${i}`)
+      for (const t of listTemplates(n, slides, 'portrait')) {
+        const once = applyTemplate(createProject({ slides }), t, ids)
+        const twice = applyTemplate(once, t, photoOrder(once, ids))
+        const at = (d: ProjectDoc) => d.items.map((i) => (i.kind === 'photo' ? `${i.photoId}@${Math.round(i.x)},${Math.round(i.y)}` : '')).join('|')
+        if (at(once) !== at(twice)) bad.push(`${t.id} n=${n}`)
+      }
+    }
+    expect(bad).toEqual([])
+  })
+})
+
+describe('templatePhotos', () => {
+  it('leaves out a photo used only as the background', () => {
+    const d = doc([item({ photoId: 'a' })], { background: { kind: 'photo', photoId: 'd', blur: 0, dim: 0 } })
+    expect(templatePhotos(d, ['a', 'd']).ids).toEqual(['a'])
+  })
+
+  it('keeps a background photo that is also framed', () => {
+    const d = doc([item({ photoId: 'a' }), item({ photoId: 'd', x: 400 })], { background: { kind: 'photo', photoId: 'd', blur: 0, dim: 0 } })
+    expect(templatePhotos(d, ['a', 'd']).ids).toEqual(['a', 'd'])
+  })
+
+  it('counts empty frames so template-first projects keep their slots', () => {
+    const d = doc([item(), item({ x: 300 }), item({ x: 600, photoId: 'a' })])
+    expect(templatePhotos(d, ['a'])).toEqual({ ids: ['a'], count: 3 })
+    expect(templatePhotos(doc([]), []).count).toBe(1)
   })
 })

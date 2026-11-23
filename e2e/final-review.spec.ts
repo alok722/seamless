@@ -11,6 +11,7 @@ test('deleting a photo then undoing the item removal still exports', async ({ pa
   await newProjectWith(page, ['tests/fixtures/red.jpg', 'tests/fixtures/gradient.jpg'])
   await selectItem(page, 0)
   await page.keyboard.press('Delete')
+  await page.getByTestId('rail-photos').click()
   await expect(page.getByTestId('photo-thumb')).toHaveCount(2)
   await page.getByTestId('photo-thumb').first().hover()
   await page.getByRole('button', { name: /^Remove / }).first().click()
@@ -37,6 +38,7 @@ test('a typed property value is applied when clicking the canvas', async ({ page
 test('storage failure while adding photos shows a notice', async ({ page }) => {
   await newProjectWith(page, ['tests/fixtures/red.jpg'])
   await state(page)
+  await page.getByTestId('rail-photos').click()
   await page.evaluate(() => {
     IDBObjectStore.prototype.put = function () {
       throw new DOMException('quota', 'QuotaExceededError')

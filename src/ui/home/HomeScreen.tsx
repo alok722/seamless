@@ -55,7 +55,7 @@ export function HomeScreen() {
   const startWithFiles = async (files: File[]) => {
     try {
       const id = await withImportProgress(files.length, (onProgress) => createProjectFromFiles(files, format, onProgress))
-      if (id) navigate(`/p/${id}`)
+      if (id) navigate(`/p/${id}?panel=templates`)
     } catch (err) {
       useNotices.getState().push(`Could not create project: ${err instanceof Error ? err.message : String(err)}`)
     }

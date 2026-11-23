@@ -16,6 +16,14 @@ export function photoOrder(doc: ProjectDoc, allPhotoIds: string[]): string[] {
   return out
 }
 
+export function templatePhotos(doc: ProjectDoc, allPhotoIds: string[]): { ids: string[]; count: number } {
+  const frames = doc.items.filter((i): i is PhotoItem => i.kind === 'photo')
+  const framed = new Set(frames.map((i) => i.photoId))
+  const bg = doc.background.kind === 'photo' ? doc.background.photoId : null
+  const ids = photoOrder(doc, allPhotoIds.filter((id) => id !== bg || framed.has(id)))
+  return { ids, count: Math.max(1, ids.length, frames.length) }
+}
+
 export function applyTemplate(doc: ProjectDoc, option: TemplateOption, photoIds: (string | null)[]): ProjectDoc {
   const { layout } = option
   const unique = [...new Set(photoIds.filter((id): id is string => !!id))].slice(0, layout.slots.length)
@@ -23,8 +31,9 @@ export function applyTemplate(doc: ProjectDoc, option: TemplateOption, photoIds:
   const crops = new Map<string, Crop>()
   for (const it of doc.items) if (it.kind === 'photo' && it.photoId) crops.set(it.photoId, it.crop)
   const kept = doc.items.filter((it) => it.origin !== 'template' && !(it.kind === 'photo' && it.photoId && placed.has(it.photoId)))
+  const rank = new Map(readingOrder(layout.slots.map((s, i) => ({ x: s.x, y: s.y, i }))).map((s, r) => [s.i, r]))
   const slots: PhotoItem[] = layout.slots.map((s, i) => {
-    const photoId = unique[i] ?? null
+    const photoId = unique[rank.get(i)!] ?? null
     return {
       id: crypto.randomUUID(),
       kind: 'photo',

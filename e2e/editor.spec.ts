@@ -13,6 +13,7 @@ test('photos-first strip renders one node per photo across slides', async ({ pag
   const s = await state(page)
   expect(s.doc.slides).toBe(2)
   expect(s.doc.items).toHaveLength(3)
+  await page.getByTestId('rail-photos').click()
   await expect(page.getByTestId('photo-thumb')).toHaveCount(3)
 })
 
@@ -99,6 +100,7 @@ test('rename from top bar persists', async ({ page }) => {
 
 test('add photos from panel and drop file on stage', async ({ page }) => {
   await newProjectWith(page, ['tests/fixtures/red.jpg'])
+  await page.getByTestId('rail-photos').click()
   const chooser = page.waitForEvent('filechooser')
   await page.getByTestId('add-photos').click()
   await (await chooser).setFiles(['tests/fixtures/gradient.jpg'])
