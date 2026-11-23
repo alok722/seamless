@@ -99,7 +99,7 @@ const bigNumber: Idea = {
       g.sticker('fl-1f388', 3.02, 0.36, 0.14, 12),
       g.sticker('fl-1f382', 3.62, 0.74, 0.24, 6),
       g.sticker('fl-1f389', 3.04, 0.82, 0.14, -10),
-      g.sticker('labels-rosette', 1.02, 0.86, 0.16, 10),
+      g.sticker('labels-rosette', 0.93, 0.85, 0.16, 10),
       g.sticker('streamer', 0.62, 0.86, 0.2, -6, '#FFF4E0'),
       g.sticker('retro-y2k-star', 1.9, 0.5, 0.1, 10),
       g.sticker('retro-y2k-star', 2.92, 0.86, 0.09, -12),
