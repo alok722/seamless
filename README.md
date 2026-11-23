@@ -9,7 +9,7 @@ No account. No server. No paywall. Your photos never leave your machine. 🔒
 ## 🎨 What's inside
 
 - 🖼️ **One wide canvas**, 1–20 slides, in portrait, square, story or landscape
-- 💅 **216 Design templates** across 24 occasions (party, vacation, birthday, wedding, Diwali, Halloween…), plus a 💞 Love collection
+- 💅 **216 Design templates** across 24 occasions (party, vacation, birthday, wedding, Diwali, Halloween…), plus a 💞 Love collection. They're photo-first: your photos take up about half of every carousel, and the design frames them
 - 🧩 **Classic layouts** that fit any number of photos
 - 🔀 **Drag to swap** photos, reposition inside frames, polaroid / film / stamp frames and fun masks
 - 😎 **2,141 stickers** (original packs, Fluent Emoji, Phosphor icons), plus Twemoji and your own uploads

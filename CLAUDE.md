@@ -43,8 +43,10 @@ src/
                           shippedIds.txt, search.ts, recent.ts, userStickers.ts
   backgrounds/            library.json + catalog.ts (Poly Haven library), presets.ts (generated textures), load.ts
   text/                   fonts.ts (FONTS, ensureFonts), layout.ts, presets.ts, style.ts (MIN/MAX_FONT_SIZE), userFonts.ts
-  ui/                     home/, templates/ (browser, IdeaGallery, TemplateTabs, useStoredChoice), editor/ (EditorScreen, CanvasView,
-                          panels, nodes/ = Konva nodes), ConfirmDialog.tsx, ThemeToggle.tsx, NoticeBar.tsx
+  ui/                     home/ (colourful landing: Hero + HeroArt, NewCarousel, TemplateMarquee, ProductSections + Deck*, CtaBand;
+                          styles in hero.css, marquee.css, deck.css), templates/ (browser, IdeaGallery, TemplateTabs,
+                          useStoredChoice, templates.css), editor/ (EditorScreen, CanvasView, panels, nodes/ = Konva nodes, brand.css),
+                          PillNav.tsx + pill-nav.css (shared top nav), ConfirmDialog.tsx, ThemeToggle.tsx, NoticeBar.tsx
   credits.ts, styles.css, theme.ts
 e2e/                      Playwright specs + helpers.ts
 scripts/                  prepare-emoji/-stickers (auto-run), fetch-* (dev-only asset fetchers), make-icons, make-fixtures, render-ideas
@@ -93,7 +95,8 @@ public/                   icons, backgrounds/library, samples/ (+ generated emoj
 - **One shared drawer** (`render/draw.ts`). Never fork rendering.
 - **Don't run Prettier.** No config exists and its defaults break the house style: no semicolons, single quotes, 2-space indent, long lines. Match surrounding code by hand.
 - **Never use `window.confirm`, `alert` or `prompt`** (silently suppressed in some browsers). Use `src/ui/ConfirmDialog.tsx`.
-- **UI bar**: polished, minimal, enterprise-grade, not "LLM-generic". No generic feature-tile rows or icon-in-tinted-square cards. Every text colour meets WCAG AA (4.5:1) in light and dark. Show progress for anything over ~1 s.
+- **UI bar**: polished and intentional, not "LLM-generic". No generic feature-tile rows or icon-in-tinted-square cards. Every text colour meets WCAG AA (4.5:1) in light and dark. Show progress for anything over ~1 s.
+- **Two visual registers**: the home and Templates pages are colourful (pop palette, marker-highlighted headlines, tilted cards, offset shadows, stickers). The editor stays calm and neutral because the user's photos are the colour; brand shows only in the top bar, primary actions, empty states, dialogs (`editor/brand.css`, which also styles dialogs on other pages), the export-done moment, and the Templates panel, which shares the Templates page's components and `templates.css`. The UI accent (`--accent`) is violet; the logo artwork keeps its own colours.
 - **Exports** target Instagram's best quality: 1080 wide, sRGB JPEG (default quality 0.95, stepped down to no lower than 0.8 only while a slide exceeds 8 MB).
 - **rtk**: a shell hook compacts command output; use `rtk proxy <cmd>` when you need raw output.
 
@@ -122,14 +125,20 @@ Superpowers process skills drive the workflow: `superpowers:brainstorming`, `sup
 - Unit: `src/**/__tests__/*.test.ts(x)` in jsdom with `fake-indexeddb/auto`. Browser: `*.browser.test.ts(x)` in real Chromium; use these for anything touching canvas, fonts, image decode, Blob/ZIP or `draw.ts` output.
 - Helpers: `src/model/testHelpers.ts` (`item`, `textItem`, `TEXT_STYLE`, `p`) and `src/store/testHelpers.ts` (`storeWithItems`, `storeWith1Item`, `storeWithItemAt`).
 - E2E helpers in `e2e/helpers.ts`: `resetDb`, `newProjectWith`, `state` (reads `window.__editor`, exposed in dev builds only), `selectItem`, `dragItem`, `itemCenterOnScreen`, `stagePixel`, `exportPng` + `pngPixels`, `classicTemplates` (the Templates panel opens on the Design tab).
-- Template data guards: `src/templates/ideas/__tests__/integrity.test.ts` (filter one occasion with `-t "<occasion>/"`), `src/stickers/__tests__/packs.test.ts` (shipped ids still resolve), `src/__tests__/credits.test.ts`.
+- Template data guards: `src/templates/ideas/__tests__/integrity.test.ts` (filter one occasion with `-t "<occasion>/"`; it also fails any design whose photos cover under 45% of the canvas), `src/stickers/__tests__/packs.test.ts` (shipped ids still resolve), `src/__tests__/credits.test.ts`.
 - `vitest` loads the `prepareAssets()` plugin, so test runs regenerate `public/emoji/`, `public/stickers/`, `src/stickers/emojiData.json` and `packData.json`.
 - The offline spec needs port 5199 free (`reuseExistingServer: false`); stop a running `npm run app` first.
+- Almost every e2e test passes through the home page, so anything heavy there (template previews) must stay deferred: see "Decorative renders" below. The 4-slide PNG export test in `backgrounds.spec.ts` is marked `test.slow()` because it only times out under full-suite CPU load.
 
 ## Gotchas learned the hard way
 
 - **Flakes** are usually the dev server hot-reloading mid-run (another agent editing): `__editor` undefined, click timeouts, blank page. Re-run with `--repeat-each=3`; name real flakes in the report; a repeat failure is a bug.
-- **Theme tokens**: every colour is a CSS token defined in all three blocks at the top of `src/styles.css` (`:root`, `:root[data-theme='dark']`, and the `prefers-color-scheme: dark` block for `:root:not([data-theme='light']):not([data-theme='dark'])`). A colour hard-coded for one theme is a dark-mode bug. Coloured button variants need their own `:hover`.
+- **Theme tokens**: every colour is a CSS token defined in all three blocks at the top of `src/styles.css` (`:root`, `:root[data-theme='dark']`, and the `prefers-color-scheme: dark` block for `:root:not([data-theme='light']):not([data-theme='dark'])`). A colour hard-coded for one theme is a dark-mode bug. Coloured button variants need their own `:hover`. The pop palette is `--pop-pink/violet/yellow/teal/orange/sky/ink/cream/surface/bg/line`. White text fails on every pop hue except a darkened violet; use `--pop-ink` text on pop colours.
+- **Per-component CSS**: newer UI keeps its styles in a CSS file next to the component (`home/hero.css`, `marquee.css`, `deck.css`, `templates/templates.css`, `editor/brand.css`, `pill-nav.css`), imported from the component, so parallel work does not collide in `styles.css`. Tokens still live only in `styles.css`.
+- **Full-bleed sections** on the home page use container units (`width: 100cqw; margin-inline: calc(50% - 50cqw)`; `.home` is the inline-size container). `100vw` overflows by the scrollbar width.
+- **Decorative renders** (template previews on the home page) go through `whenIdle` in `src/ui/home/DeckHooks.ts`: on screen, then a 2.5 s dwell, then idle. Starting them sooner makes them run on after a quick navigation and starves editor e2e tests.
+- **`hover-contrast.mjs` can't parse `color-mix()`** backgrounds (Chrome reports `color(srgb …)`); prefer a solid token base with a translucent tint over it when a hovered background must be audited.
+- **Design templates are photo-first**: photos cover 45–65% of the canvas; when a concept is a sequence that won't fit, add slides instead of cutting it. The `design-template` skill has the full budget and `coverage.mjs`.
 - **Tooltips**: `data-tip` + `aria-description`, not `title`, and never inside an `overflow: hidden` ancestor.
 - **localStorage can throw** (private mode): wrap it like `useStoredChoice` and `theme.ts` do.
 - **Lazy previews** use `IntersectionObserver`; key preview components by anything that changes their aspect.
