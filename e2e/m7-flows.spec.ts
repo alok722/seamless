@@ -89,6 +89,31 @@ test('a saved template fills 7 photos into a 10 slot layout in a new project', a
   await expect(tpl).toHaveCount(0)
 })
 
+test('dragging the third photo snaps its gap to the first gap and shows both gaps', async ({ page }) => {
+  await newProjectWith(page, ten.slice(0, 3))
+  await page.getByTestId('tpl-filter-film').click()
+  await page.getByTestId('tpl-film:0').click()
+  await expect.poll(async () => (await doc(page)).templateRef?.templateId).toBe('film:0')
+  const photos = (await doc(page)).items.filter((i) => i.kind === 'photo').sort((a, b) => a.x - b.x)
+  const gap = photos[1].x - (photos[0].x + photos[0].width)
+  const third = (await doc(page)).items.findIndex((i) => i.id === photos[2].id)
+  await selectItem(page, third)
+  for (let i = 0; i < 20; i++) await page.keyboard.press('Shift+ArrowRight')
+  await expect.poll(async () => (await doc(page)).items[third].x).toBeCloseTo(photos[2].x + 200, 3)
+
+  const scale = await page.evaluate(() => (window as unknown as { __editorViewport: { scale: number } }).__editorViewport.scale)
+  const from = await itemCenterOnScreen(page, third)
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  await page.mouse.move(from.x - 100 * scale, from.y, { steps: 4 })
+  await page.mouse.move(from.x - 192 * scale, from.y, { steps: 4 })
+  const markers = await page.evaluate(() => (window as unknown as { Konva: { stages: { find(s: string): unknown[] }[] } }).Konva.stages[0].find('.snap-spacing').length)
+  await page.mouse.up()
+  expect(markers).toBe(2)
+  const after = (await doc(page)).items[third]
+  expect(after.x - (photos[1].x + photos[1].width)).toBeCloseTo(gap, 3)
+})
+
 async function importBackupFile(page: Page, file: string) {
   const chooser = page.waitForEvent('filechooser')
   await page.getByTestId('import-backup').click()

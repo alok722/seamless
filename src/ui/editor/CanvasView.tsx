@@ -6,7 +6,7 @@ import { Layer, Rect, Stage, Transformer } from 'react-konva'
 import { canvasSize, FORMATS, SLIDE_WIDTH } from '../../model/formats'
 import { unionBounds } from '../../model/arrange'
 import { hitPhotoSlot, isParked, rotatedBounds, type Bounds } from '../../model/geometry'
-import { snap, snapTargets, type Guide, type SnapTarget } from '../../model/snap'
+import { snapBoxes, snapTargets, snapWithSpacing, type Guide, type SnapTarget, type Spacing } from '../../model/snap'
 import { newPhotoItem } from '../../model/project'
 import { blurredCover, stickerKey } from '../../render/assets'
 import type { PhotoRecord } from '../../model/types'
@@ -74,10 +74,17 @@ interface DragState {
   start: Map<string, Konva.Vector2d>
   bounds: Bounds
   targets: SnapTarget[]
+  boxes: Bounds[]
   delta: Konva.Vector2d
 }
 
+interface SnapView {
+  guides: Guide[]
+  spacings: Spacing[]
+}
+
 const SNAP_PX = 6
+const NO_SNAP: SnapView = { guides: [], spacings: [] }
 
 
 export function CanvasView() {
@@ -93,7 +100,7 @@ export function CanvasView() {
   const spaceHeld = useSpaceHeld()
   const snapOff = useSnapOff()
   const drag = useRef<DragState | null>(null)
-  const [guides, setGuides] = useState<Guide[]>([])
+  const [guides, setGuides] = useState<SnapView>(NO_SNAP)
   const [marquee, setMarquee] = useState<Bounds | null>(null)
   const [menu, setMenu] = useState<{ x: number; y: number; at: { x: number; y: number } } | null>(null)
   const closeMenu = useCallback(() => setMenu(null), [])
@@ -159,7 +166,7 @@ export function CanvasView() {
       const want = new Set(ids)
       return stageRef.current?.find((n: Konva.Node) => n.name() === 'item' && want.has(n.id())) ?? []
     }
-    const showGuides = (next: Guide[]) => setGuides((cur) => (JSON.stringify(cur) === JSON.stringify(next) ? cur : next))
+    const showGuides = (next: SnapView) => setGuides((cur) => (JSON.stringify(cur) === JSON.stringify(next) ? cur : next))
     return {
       onSelect: (id, additive) => {
         const st = store.getState()
@@ -191,6 +198,7 @@ export function CanvasView() {
           start: new Map(itemNodes(ids).map((n) => [n.id(), n.getAbsolutePosition()])),
           bounds: unionBounds(items),
           targets: snapTargets(st.doc, new Set(ids)),
+          boxes: snapBoxes(st.doc, new Set(ids)),
           delta: { x: 0, y: 0 },
         }
       },
@@ -202,13 +210,13 @@ export function CanvasView() {
         if (id === g.primary) {
           let dx = (pos.x - start.x) / k
           let dy = (pos.y - start.y) / k
-          if (snapOff.current) showGuides([])
+          if (snapOff.current) showGuides(NO_SNAP)
           else {
             const b = g.bounds
-            const r = snap({ minX: b.minX + dx, maxX: b.maxX + dx, minY: b.minY + dy, maxY: b.maxY + dy }, g.targets, SNAP_PX / k)
+            const r = snapWithSpacing({ minX: b.minX + dx, maxX: b.maxX + dx, minY: b.minY + dy, maxY: b.maxY + dy }, g.targets, g.boxes, SNAP_PX / k)
             dx += r.dx
             dy += r.dy
-            showGuides(r.guides)
+            showGuides({ guides: r.guides, spacings: r.spacings })
           }
           g.delta = { x: dx, y: dy }
           const proxied = trRef.current?.nodes() ?? []
@@ -223,7 +231,7 @@ export function CanvasView() {
         const g = drag.current
         if (!g) return
         drag.current = null
-        setGuides([])
+        setGuides(NO_SNAP)
         const st = store.getState()
         const self = st.doc.items.find((i) => i.id === id)
         const pointer = stageRef.current?.getRelativePointerPosition()
@@ -436,7 +444,7 @@ export function CanvasView() {
         </Layer>
         <Layer listening={false}>
           <SlideGuides width={width} height={height} slides={doc.slides} scale={vp.scale} strip={strip} />
-          <SnapGuides guides={guides} width={width} height={height} scale={vp.scale} />
+          <SnapGuides guides={guides.guides} spacings={guides.spacings} width={width} height={height} scale={vp.scale} />
           {marquee && (
             <>
               <Rect x={marquee.minX} y={marquee.minY} width={marquee.maxX - marquee.minX} height={marquee.maxY - marquee.minY} fill={colors.accent} opacity={0.08} />
