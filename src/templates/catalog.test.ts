@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { canvasSize, FORMATS, SLIDE_WIDTH } from '../model/formats'
 import { rotatedBounds } from '../model/geometry'
 import { item } from '../model/testHelpers'
-import type { Format } from '../model/types'
-import { listTemplates } from './catalog'
-import type { SlotRect } from './types'
+import type { Format, ShapeItem } from '../model/types'
+import { FAMILIES, listTemplates } from './catalog'
+import type { SlotRect, TemplateOption } from './types'
 
 const FORMAT_KEYS = Object.keys(FORMATS) as Format[]
 
@@ -15,6 +15,59 @@ function supported(cb: (n: number, slides: number, format: Format) => void, slid
 }
 
 const SAMPLED = [1, 2, 3, 4, 5, 6, 8, 11, 15, 20]
+
+const OVERLAY = new Set(FAMILIES.filter((f) => f.overlay).map((f) => f.id))
+const NEW_FAMILIES = ['curves', 'tornBands', 'insetPrints', 'polaroidWall']
+const DUMPS = [
+  [8, 3],
+  [10, 4],
+  [15, 6],
+]
+
+function polygons(d: string): [number, number][][] {
+  const tokens = d.match(/[MLCZ]|-?\d*\.?\d+(?:e[-+]?\d+)?/gi) ?? []
+  const out: [number, number][][] = []
+  let cur: [number, number][] = []
+  let cmd = ''
+  let i = 0
+  const num = () => Number(tokens[i++])
+  while (i < tokens.length) {
+    if (/^[MLCZ]$/i.test(tokens[i])) cmd = tokens[i++].toUpperCase()
+    if (cmd === 'Z') {
+      if (cur.length) out.push(cur)
+      cur = []
+      continue
+    }
+    if (cmd === 'M') {
+      if (cur.length) out.push(cur)
+      cur = [[num(), num()]]
+      cmd = 'L'
+    } else if (cmd === 'L') cur.push([num(), num()])
+    else if (cmd === 'C') {
+      const [x0, y0] = cur[cur.length - 1]
+      const [x1, y1, x2, y2, x3, y3] = [num(), num(), num(), num(), num(), num()]
+      for (let k = 1; k <= 32; k++) {
+        const t = k / 32
+        const u = 1 - t
+        cur.push([u * u * u * x0 + 3 * u * u * t * x1 + 3 * u * t * t * x2 + t * t * t * x3, u * u * u * y0 + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t * t * t * y3])
+      }
+    }
+  }
+  if (cur.length) out.push(cur)
+  return out
+}
+
+function spans(polys: [number, number][][], x: number): [number, number][] {
+  const ys: number[] = []
+  for (const poly of polys)
+    for (let a = 0, b = poly.length - 1; a < poly.length; b = a++) {
+      const [xa, ya] = poly[a]
+      const [xb, yb] = poly[b]
+      if (xa > x !== xb > x) ys.push(ya + ((yb - ya) * (x - xa)) / (xb - xa))
+    }
+  ys.sort((p, q) => p - q)
+  return Array.from({ length: ys.length / 2 }, (_, i) => [ys[2 * i], ys[2 * i + 1]])
+}
 
 const overlap = (a: SlotRect, b: SlotRect) =>
   Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y))
@@ -61,7 +114,7 @@ describe('listTemplates', () => {
     const bad = new Set<string>()
     supported((n, slides, format) => {
       for (const t of listTemplates(n, slides, format)) {
-        if (t.family === 'scattered' || t.family === 'fullbleed') continue
+        if (OVERLAY.has(t.family)) continue
         const s = t.layout.slots
         for (let i = 0; i < s.length; i++) for (let j = i + 1; j < s.length; j++) if (overlap(s[i], s[j]) > 1) bad.add(`${t.id} ${n}/${slides} ${format}`)
       }
@@ -133,6 +186,99 @@ describe('listTemplates', () => {
         if (t.layout.slots.some((s) => s.height > 2 * s.width + 1)) bad.push(`${t.id} ${n}/${slides} ${format}`)
     }, SAMPLED)
     expect(bad.slice(0, 20)).toEqual([])
+  })
+
+  it('new families yield a layout for travel and party dumps', () => {
+    for (const [n, slides] of DUMPS) {
+      const families = new Set(listTemplates(n, slides, 'portrait').map((t) => t.family))
+      for (const id of NEW_FAMILIES) expect(families.has(id as TemplateOption['family']), `${id} ${n}/${slides}`).toBe(true)
+    }
+  })
+
+  it('curves bands fill the canvas without overlapping', () => {
+    const bad: string[] = []
+    for (const [n, slides, format] of [...DUMPS.map(([n, s]) => [n, s, 'portrait'] as const), [5, 2, 'landscape'] as const, [12, 5, 'story'] as const]) {
+      const { width: W, height: H } = canvasSize({ slides, format })
+      for (const t of listTemplates(n, slides, format).filter((t) => t.family === 'curves')) {
+        const masks = t.layout.slots.map((s) => {
+          const m = s.style?.mask
+          return m?.kind === 'path' ? polygons(m.d) : []
+        })
+        if (masks.some((m) => m.length === 0)) bad.push(`${t.id} ${n}/${slides} ${format}: missing path mask`)
+        let total = 0
+        let covered = 0
+        for (let x = 6.5; x < W; x += 13) {
+          const columns = t.layout.slots.map((s, i) => (x < s.x || x >= s.x + s.width ? [] : spans(masks[i], (x - s.x) / s.width).map(([a, b]) => [s.y + a * s.height, s.y + b * s.height])))
+          for (let y = 6.5; y < H; y += 13) {
+            total++
+            const hits = columns.filter((c) => c.some(([a, b]) => a < y && y < b)).length
+            if (hits > 1) bad.push(`${t.id} ${n}/${slides} ${format}: overlap at ${x},${y}`)
+            if (hits > 0) covered++
+          }
+        }
+        const solid = Number(t.id.split(':')[1]) % 3 === 0
+        if (covered / total < (solid ? 0.995 : 0.8)) bad.push(`${t.id} ${n}/${slides} ${format}: covers ${covered / total}`)
+      }
+    }
+    expect(bad.slice(0, 20)).toEqual([])
+  })
+
+  it('torn bands have torn inner edges and a paper strip on every seam', () => {
+    for (const [n, slides] of DUMPS) {
+      const W = slides * SLIDE_WIDTH
+      const list = listTemplates(n, slides, 'portrait').filter((t) => t.family === 'tornBands')
+      expect(list.length).toBeGreaterThan(0)
+      for (const t of list) {
+        const rows = [...new Set(t.layout.slots.map((s) => Math.round(s.y)))].sort((a, b) => a - b)
+        const strips = t.layout.decorations.filter((d): d is ShapeItem => d.kind === 'shape' && d.shape === 'torn-strip')
+        expect(strips).toHaveLength(rows.length - 1)
+        expect(t.layout.decorations).toHaveLength(strips.length)
+        for (const d of strips) {
+          expect(d.x, t.id).toBeLessThanOrEqual(0)
+          expect(d.x + d.width, t.id).toBeGreaterThanOrEqual(W)
+          expect(Math.abs(d.rotation)).toBeLessThanOrEqual(1.5)
+        }
+        for (const s of t.layout.slots) {
+          const m = s.style?.mask
+          expect(m?.kind, t.id).toBe('torn')
+          if (m?.kind !== 'torn') continue
+          const row = rows.indexOf(Math.round(s.y))
+          expect([...m.edges].sort(), t.id).toEqual([...(row > 0 ? ['top'] : []), ...(row < rows.length - 1 ? ['bottom'] : [])].sort())
+        }
+      }
+    }
+  })
+
+  it('inset prints sit on a full-bleed photo and some straddle a cut', () => {
+    for (const [n, slides] of DUMPS) {
+      for (const t of listTemplates(n, slides, 'portrait').filter((t) => t.family === 'insetPrints')) {
+        const [base, ...prints] = t.layout.slots
+        expect(base, t.id).toMatchObject({ x: 0, y: 0, style: { frame: 'none', borderWidth: 0, cornerRadius: 0 } })
+        expect(['print', 'keyline']).toContain(t.layout.slotStyle.frame)
+        const cuts = Array.from({ length: slides - 1 }, (_, k) => (k + 1) * SLIDE_WIDTH)
+        expect(
+          prints.some((s) => cuts.some((c) => c - s.x >= 80 && s.x + s.width - c >= 80)),
+          t.id,
+        ).toBe(true)
+        for (let i = 0; i < prints.length; i++) for (let j = i + 1; j < prints.length; j++) expect(overlap(prints[i], prints[j]), t.id).toBe(0)
+      }
+    }
+  })
+
+  it('polaroid wall prints barely overlap and each has tape', () => {
+    const bad = new Set<string>()
+    supported((n, slides, format) => {
+      for (const t of listTemplates(n, slides, format).filter((t) => t.family === 'polaroidWall')) {
+        const s = t.layout.slots
+        const tape = t.layout.decorations.filter((d) => d.kind === 'shape' && d.shape === 'tape')
+        if (tape.length !== n || t.layout.slotStyle.frame !== 'polaroid') bad.add(`${t.id} ${n}/${slides} ${format}: style`)
+        if (s.some((r) => Math.abs(r.rotation) > 7)) bad.add(`${t.id} ${n}/${slides} ${format}: tilt`)
+        for (let i = 0; i < s.length; i++)
+          for (let j = i + 1; j < s.length; j++)
+            if (overlap(s[i], s[j]) > 0.25 * Math.min(s[i].width * s[i].height, s[j].width * s[j].height)) bad.add(`${t.id} ${n}/${slides} ${format}`)
+      }
+    }, SAMPLED)
+    expect([...bad].slice(0, 20)).toEqual([])
   })
 
   it('is deterministic', () => {

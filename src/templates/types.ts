@@ -1,6 +1,6 @@
-import type { Background, Format, Item } from '../model/types'
+import type { Background, Format, Item, PhotoItem } from '../model/types'
 
-export type Style = 'panorama' | 'hero' | 'grid' | 'film' | 'scattered' | 'staggered' | 'fullbleed'
+export type Style = 'panorama' | 'hero' | 'grid' | 'film' | 'scattered' | 'staggered' | 'fullbleed' | 'curves' | 'tornBands' | 'insetPrints' | 'polaroidWall'
 
 export interface GenParams {
   photoCount: number
@@ -9,7 +9,7 @@ export interface GenParams {
   variant: number
 }
 
-export interface SlotStyle {
+export interface SlotStyle extends Partial<Pick<PhotoItem, 'mask' | 'frame' | 'shadow' | 'filter'>> {
   cornerRadius: number
   borderWidth: number
   borderColor: string
@@ -35,6 +35,7 @@ export interface TemplateFamily {
   id: Style
   name: string
   variants: number
+  overlay?: boolean
   generate(p: GenParams): TemplateLayout | null
 }
 

@@ -9,6 +9,7 @@ export const scattered: TemplateFamily = {
   id: 'scattered',
   name: 'Scattered prints',
   variants: 6,
+  overlay: true,
   generate(p) {
     const { photoCount: n, slides, variant } = p
     const { W, H } = canvasOf(p)
