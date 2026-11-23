@@ -33,7 +33,7 @@ function toBlob(canvas: HTMLCanvasElement, type: string, quality: number): Promi
   )
 }
 
-async function loadBackground(
+export async function loadBackground(
   doc: ProjectDoc,
   loadImage: (photoId: string) => Promise<ImageBitmap>,
   width: number,
@@ -54,7 +54,7 @@ async function loadBackground(
   }
 }
 
-async function loadStickers(items: Item[]): Promise<Map<string, HTMLCanvasElement>> {
+export async function loadStickers(items: Item[]): Promise<Map<string, HTMLCanvasElement>> {
   const wanted = new Map<string, { ref: StickerRef; px: number }>()
   for (const it of items) {
     if (it.kind !== 'sticker') continue

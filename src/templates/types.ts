@@ -29,6 +29,7 @@ export interface TemplateLayout {
   slotStyle: SlotStyle
   background: Background | null
   decorations: Item[]
+  underlay?: Item[]
 }
 
 export interface TemplateFamily {

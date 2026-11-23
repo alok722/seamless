@@ -68,10 +68,11 @@ export function applyTemplate(doc: ProjectDoc, option: TemplateOption, photoIds:
     return carry(slot, photoId ? carried.get(photoId) : undefined, themeFilter)
   })
   const decorations = layout.decorations.map((d) => ({ ...d, id: crypto.randomUUID(), origin: 'template' as const }))
+  const underlay = (layout.underlay ?? []).map((d) => ({ ...d, id: crypto.randomUUID(), origin: 'template' as const }))
   const userChanged = !same(doc.background, doc.templateRef?.background ?? WHITE)
   return {
     ...doc,
-    items: [...slots, ...decorations, ...kept],
+    items: [...underlay, ...slots, ...decorations, ...kept],
     background: userChanged ? doc.background : (layout.background ?? WHITE),
     templateRef: { templateId: option.id, background: layout.background },
   }

@@ -1,5 +1,5 @@
 import { FORMATS, SLIDE_WIDTH } from '../../model/formats'
-import type { Background, Format, Item, ShapeItem, StickerItem, TextItem, TextStyle } from '../../model/types'
+import type { Background, Format, Item, ShapeItem, StickerItem, TextItem, TextStyle, TextureStyle } from '../../model/types'
 import { PATTERN_PALETTES } from '../../render/patterns'
 import { TEXT_PRESETS } from '../../text/presets'
 import { scaleTextStyle } from '../../text/style'
@@ -20,6 +20,7 @@ export interface Design {
   slots: SlotRect[]
   background: Background
   decorations?: Item[]
+  underlay?: Item[]
 }
 
 const SLIVER = 40
@@ -52,6 +53,10 @@ export const pattern = (style: 'waves' | 'blobs' | 'radial' | 'grain', palette: 
   colors: PATTERN_PALETTES[palette],
   seed,
 })
+
+export const gradient = (angle: number, ...stops: [number, string][]): Background => ({ kind: 'linear', angle, stops: stops.map(([offset, color]) => ({ offset, color })) })
+export const texture = (style: TextureStyle, colors: string[], seed: number): Background => ({ kind: 'pattern', style, colors, seed })
+export const sky = (id: string, dim = 0, blur = 0): Background => ({ kind: 'image', source: { set: 'library', id }, fit: 'cover', scale: 1, blur, dim })
 
 function bounds(s: SlotRect) {
   const rad = (s.rotation * Math.PI) / 180
@@ -105,7 +110,7 @@ export function grid(declared: number, slides: number, format: Format) {
     },
     text: (preset: string, text: string, x: number, y: number, w: number, over: Partial<TextStyle> = {}): TextItem => {
       const style = scaleTextStyle({ ...TEXT_PRESETS.find((p) => p.id === preset)!.style, ...over }, k)
-      return { ...base, id: `t${n++}`, kind: 'text', x: X(x), y: Y(y), width: X(w), height: style.fontSize * style.lineHeight, rotation: 0, text, style }
+      return { ...base, id: `t${n++}`, kind: 'text', x: X(x), y: Y(y), width: X(w), height: style.fontSize * style.lineHeight * text.split('\n').length + 2 * (style.pill?.padding ?? 0), rotation: 0, text, style }
     },
     sticker: (id: string, x: number, y: number, size: number, rotation = 0, tint?: string): StickerItem => ({
       ...base,
@@ -164,6 +169,7 @@ export function designed(meta: Omit<DesignedTemplate, 'build'>, draw: (g: Grid) 
         slotStyle: BASE_STYLE,
         background: d.background,
         decorations: d.decorations ?? [],
+        ...(d.underlay ? { underlay: d.underlay } : {}),
       }
     },
   }
