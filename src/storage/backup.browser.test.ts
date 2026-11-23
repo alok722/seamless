@@ -81,6 +81,42 @@ test('missing user stickers and fonts are restored from the backup', async () =>
   expect((await db.fonts.toArray()).map((f) => f.family)).toEqual(['Holiday'])
 })
 
+async function seedWithBackground(): Promise<ProjectDoc> {
+  const doc: ProjectDoc = { ...createProject({ name: 'Sky', slides: 2 }), background: { kind: 'image', source: { set: 'user', id: 'bg1' }, fit: 'cover', scale: 1, blur: 8, dim: 0.2 } }
+  await createProjectWithPhotos(doc, [])
+  await db.backgrounds.put({ id: 'bg1', name: 'beach.jpg', blob: await png('#3366cc'), width: 8, height: 8, createdAt: 5 })
+  await db.backgrounds.put({ id: 'bg2', name: 'other.jpg', blob: await png('#000000'), width: 8, height: 8, createdAt: 6 })
+  return doc
+}
+
+test('a used user background travels with the backup and survives deletion', async () => {
+  const src = await seedWithBackground()
+  const backup = await exportBackup(src.id)
+  await db.backgrounds.update('bg1', { deleted: true })
+  const kept = await importBackup(backup)
+  expect((await getProject(kept))!.background).toEqual(src.background)
+  expect(await db.backgrounds.get('bg1')).toMatchObject({ id: 'bg1', deleted: true, width: 8 })
+  await db.backgrounds.clear()
+  const restored = await importBackup(backup)
+  expect((await getProject(restored))!.background).toEqual(src.background)
+  const rec = (await db.backgrounds.get('bg1'))!
+  expect(rec).toMatchObject({ name: 'beach.jpg', width: 8, height: 8, createdAt: 5 })
+  expect(rec.deleted).toBeUndefined()
+  expect(await db.backgrounds.get('bg2')).toBeUndefined()
+  const c = document.createElement('canvas')
+  c.getContext('2d')!.drawImage(await createImageBitmap(rec.blob), 0, 0)
+  expect([...c.getContext('2d')!.getImageData(1, 1, 1, 1).data].slice(0, 3)).toEqual([0x33, 0x66, 0xcc])
+})
+
+test('a backup of a deleted user background still carries it', async () => {
+  const src = await seedWithBackground()
+  await db.backgrounds.update('bg1', { deleted: true })
+  const backup = await exportBackup(src.id)
+  await db.backgrounds.clear()
+  await importBackup(backup)
+  expect(await db.backgrounds.get('bg1')).toMatchObject({ id: 'bg1', deleted: true, width: 8 })
+})
+
 test('a 50 MB backup exports and imports without a long task over 200 ms', async () => {
   const doc = createProject()
   const small = await png('#ffffff')

@@ -75,7 +75,7 @@ const rectKey = (rects: Pick<SlotRect, 'x' | 'y' | 'width' | 'height'>[]) =>
 const framesKey = (doc: ProjectDoc) => rectKey(doc.items.filter((i): i is PhotoItem => i.kind === 'photo' && i.origin === 'template'))
 
 export function TemplatesPanel() {
-  const { store, photos, images, hiddenPhotoIds } = useEditorContext()
+  const { store, photos, images, hiddenPhotoIds, backgroundImage } = useEditorContext()
   const visibleIds = useMemo(() => photos.filter((p) => !hiddenPhotoIds.has(p.id)).map((p) => p.id), [photos, hiddenPhotoIds])
   const { slides, format, templateId } = useEditor(
     useShallow((s) => ({ slides: s.doc.slides, format: s.doc.format, templateId: s.doc.templateRef?.templateId ?? null })),
@@ -98,7 +98,7 @@ export function TemplatesPanel() {
     return { ...base, background, templateRef: { templateId: '', background: templateBackground } }
   }, [format, slides, backgroundKey])
   const small = useMemo(() => shrink(images), [images])
-  const assets = useMemo(() => assetsOf(small, backgroundCanvas(preview, small)), [small, preview])
+  const assets = useMemo(() => assetsOf(small, backgroundCanvas(preview, small, Infinity, backgroundImage)), [small, preview, backgroundImage])
   const options = useMemo(() => listTemplates(count, slides, format), [count, slides, format])
   const designed = useMemo(() => listDesigned(count, slides, format), [count, slides, format])
   const shown = [...mine, ...designed, ...options].filter((o) => isShown(o, { family: filter, look, tag, count }))

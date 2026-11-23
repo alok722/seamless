@@ -8,7 +8,7 @@ import { unionBounds } from '../../model/arrange'
 import { hitPhotoSlot, isParked, rotatedBounds, type Bounds } from '../../model/geometry'
 import { snapBoxes, snapTargets, snapWithSpacing, type Guide, type SnapTarget, type Spacing } from '../../model/snap'
 import { newPhotoItem } from '../../model/project'
-import { blurredCover, stickerKey } from '../../render/assets'
+import { backgroundLayer, stickerKey } from '../../render/assets'
 import type { PhotoRecord } from '../../model/types'
 import { contentBounds, PHOTO_DRAG_TYPE, useEditor, useEditorContext, useViewport } from './editorContext'
 import { BackgroundNode } from './nodes/BackgroundNode'
@@ -89,7 +89,7 @@ const NO_SNAP: SnapView = { guides: [], spacings: [] }
 
 
 export function CanvasView() {
-  const { store, viewport, photos, images, stickers, addFiles, pickPhotoFor } = useEditorContext()
+  const { store, viewport, photos, images, stickers, backgroundImage, addFiles, pickPhotoFor } = useEditorContext()
   const colors = useThemeColors()
   const doc = useEditor((s) => s.doc)
   const selectedIds = useEditor((s) => s.selectedIds)
@@ -119,9 +119,9 @@ export function CanvasView() {
   const cropItem = cropId ? doc.items.find((i) => i.id === cropId) : undefined
   const cropImageNode = cropItem?.kind === 'photo' && cropItem.photoId ? images.get(cropItem.photoId) : undefined
   const bg = doc.background
-  const bgImage = bg.kind === 'photo' ? images.get(bg.photoId) : undefined
-  const bgBlur = bg.kind === 'photo' ? bg.blur : 0
-  const bgCanvas = useMemo(() => (bgImage ? blurredCover(bgImage, width, height, bgBlur) : null), [bgImage, bgBlur, width, height])
+  const bgImage = bg.kind === 'photo' ? images.get(bg.photoId) : bg.kind === 'image' ? backgroundImage : null
+  const bgLook = bg.kind === 'photo' || bg.kind === 'image' ? JSON.stringify({ ...bg, dim: 0 }) : ''
+  const bgCanvas = useMemo(() => (bgImage ? backgroundLayer(JSON.parse(bgLook), bgImage, width, height) : null), [bgImage, bgLook, width, height])
 
   useEffect(() => {
     const el = wrapRef.current!

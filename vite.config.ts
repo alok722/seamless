@@ -34,8 +34,16 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*'],
+        globIgnores: ['**/backgrounds/library/*.jpg'],
         maximumFileSizeToCacheInBytes: 12 * 1024 * 1024,
         navigateFallback: '/index.html',
+        runtimeCaching: [
+          {
+            urlPattern: ({ url }) => url.pathname.startsWith('/backgrounds/library/'),
+            handler: 'CacheFirst',
+            options: { cacheName: 'seamless-backgrounds', expiration: { maxEntries: 80 }, cacheableResponse: { statuses: [200] } },
+          },
+        ],
       },
     }),
   ],

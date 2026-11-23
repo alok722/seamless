@@ -2219,6 +2219,91 @@ button.topnav__link:disabled {
   border-radius: 4px;
 }
 
+.texture-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.texture-cell,
+.bg-thumb {
+  display: block;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.texture-cell .pattern-cell__canvas {
+  width: 100% !important;
+  height: auto !important;
+  aspect-ratio: 60 / 44;
+  border-radius: 0;
+}
+
+.texture-cell:hover,
+.bg-thumb:hover {
+  border-color: var(--line-strong);
+}
+
+.texture-cell[aria-pressed='true'],
+.bg-thumb[aria-pressed='true'] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.bg-library {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.bg-library--textures,
+.bg-library--mine {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.bg-thumb {
+  width: 100%;
+  aspect-ratio: 3 / 1;
+}
+
+.bg-library--textures .bg-thumb,
+.bg-library--mine .bg-thumb {
+  aspect-ratio: 1;
+}
+
+.bg-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.chips--tight {
+  margin: 0 0 8px;
+}
+
+.bg-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.bg-controls .segmented--full {
+  margin: 0;
+}
+
+.bg-colors {
+  display: grid;
+  gap: 6px;
+}
+
 .shape-row {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

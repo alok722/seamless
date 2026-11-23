@@ -1,5 +1,6 @@
 import type { Background } from '../model/types'
 import { rng } from '../templates/random'
+import { drawTexture, isTexture } from './textures'
 
 type Ctx = CanvasRenderingContext2D
 type Pattern = Extract<Background, { kind: 'pattern' }>
@@ -105,7 +106,8 @@ function grain(ctx: Ctx, bg: Pattern, w: number, h: number) {
 }
 
 export function drawPattern(ctx: Ctx, bg: Pattern, w: number, h: number): void {
-  if (bg.style === 'waves') waves(ctx, bg, w, h)
+  if (isTexture(bg.style)) drawTexture(ctx, { ...bg, style: bg.style }, w, h)
+  else if (bg.style === 'waves') waves(ctx, bg, w, h)
   else if (bg.style === 'blobs') blobs(ctx, bg, w, h)
   else if (bg.style === 'radial') radial(ctx, bg, w, h)
   else grain(ctx, bg, w, h)

@@ -33,18 +33,19 @@ import { SlideControls } from './SlideControls'
 import { TopBar } from './TopBar'
 import { usePhotoImages } from './usePhotoImages'
 import { useStickerImages } from './useStickerImages'
+import { useBackgroundImage } from './useBackgroundImage'
 import { useShortcuts } from './useShortcuts'
 import { createViewportStore } from './viewportStore'
 
 const PANELS: PanelKey[] = ['templates', 'photos', 'text', 'elements', 'background', 'layers']
 const THUMB_HEIGHT = 160
 
-async function thumbnail(doc: ProjectDoc, images: Map<string, ImageBitmap>, stickers: Map<string, HTMLCanvasElement>): Promise<Blob | null> {
+async function thumbnail(doc: ProjectDoc, images: Map<string, ImageBitmap>, stickers: Map<string, HTMLCanvasElement>, background: ImageBitmap | null): Promise<Blob | null> {
   try {
     await ensureFonts(doc)
     const { width, height } = canvasSize(doc)
     const edge = Math.ceil((THUMB_HEIGHT * Math.max(width, height)) / height)
-    const canvas = renderStrip(doc, assetsOf(images, backgroundCanvas(doc, images, edge), stickers), THUMB_HEIGHT)
+    const canvas = renderStrip(doc, assetsOf(images, backgroundCanvas(doc, images, edge, background), stickers), THUMB_HEIGHT)
     return await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.8))
   } catch {
     return null
@@ -73,20 +74,23 @@ function EditorLoaded({ initialDoc, initialPhotos }: { initialDoc: ProjectDoc; i
   const images = usePhotoImages(photos)
   const stickers = useStickerImages(store)
   const stickersRef = useRef(stickers)
+  const backgroundImage = useBackgroundImage(store)
+  const backgroundRef = useRef(backgroundImage)
   const imagesRef = useRef(images)
   const thumbDone = useRef(false)
 
   useEffect(() => {
     imagesRef.current = images
     stickersRef.current = stickers
-  }, [images, stickers])
+    backgroundRef.current = backgroundImage
+  }, [images, stickers, backgroundImage])
 
   useEffect(() => {
     const autosave = attachAutosave(store, {
       save: async (doc) => {
         if (!(await saveExistingProject(doc))) throw new Error('Project no longer exists')
         clearJournal(doc.id, doc.modifiedAt)
-        const blob = await thumbnail(doc, imagesRef.current, stickersRef.current)
+        const blob = await thumbnail(doc, imagesRef.current, stickersRef.current, backgroundRef.current)
         if (blob) await saveThumb(doc.id, blob)
       },
       journal: writeJournal,
@@ -118,9 +122,10 @@ function EditorLoaded({ initialDoc, initialPhotos }: { initialDoc: ProjectDoc; i
     if ([...needed].some((id) => !images.has(id))) return
     const doc = store.getState().doc
     if (doc.items.some((i) => i.kind === 'sticker' && !stickers.has(stickerKey(i.ref)))) return
+    if (doc.background.kind === 'image' && !backgroundImage) return
     thumbDone.current = true
-    void thumbnail(doc, images, stickers).then((blob) => blob && saveThumb(doc.id, blob))
-  }, [images, stickers, store])
+    void thumbnail(doc, images, stickers, backgroundImage).then((blob) => blob && saveThumb(doc.id, blob))
+  }, [images, stickers, backgroundImage, store])
 
   useEffect(() => {
     if (!import.meta.env.DEV) return
@@ -151,6 +156,7 @@ function EditorLoaded({ initialDoc, initialPhotos }: { initialDoc: ProjectDoc; i
       photos,
       images,
       stickers,
+      backgroundImage,
       addFiles: async (files) => {
         const { photos: added, failed } = await withImportProgress(files.length, (onProgress) =>
           importFiles(files, store.getState().doc.id, onProgress),
@@ -182,7 +188,7 @@ function EditorLoaded({ initialDoc, initialPhotos }: { initialDoc: ProjectDoc; i
         pickInput.current?.click()
       },
     }),
-    [store, viewport, photos, images, stickers, hidden],
+    [store, viewport, photos, images, stickers, backgroundImage, hidden],
   )
 
   return (

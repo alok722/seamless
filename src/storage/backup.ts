@@ -3,7 +3,7 @@ import { migrateDoc } from '../model/migrate'
 import { usedPhotoIds } from '../model/project'
 import type { Item, PhotoRecord, ProjectDoc } from '../model/types'
 import { listFonts } from './assetsRepo'
-import { db, type UserFontRecord, type UserStickerRecord } from './db'
+import { db, type UserBackgroundRecord, type UserFontRecord, type UserStickerRecord } from './db'
 import { getPhotos } from './photosRepo'
 import { getProject, getThumb } from './projectsRepo'
 
@@ -35,6 +35,16 @@ interface StickerEntry {
   blob: BlobRef
 }
 
+interface BackgroundEntry {
+  id: string
+  name: string
+  width: number
+  height: number
+  createdAt: number
+  deleted?: boolean
+  blob: BlobRef
+}
+
 interface FontEntry {
   family: string
   fileName: string
@@ -49,6 +59,7 @@ interface Manifest {
   photos: PhotoEntry[]
   stickers: StickerEntry[]
   fonts: FontEntry[]
+  backgrounds?: BackgroundEntry[]
   thumb: BlobRef | null
 }
 
@@ -119,6 +130,8 @@ export async function exportBackup(projectId: string): Promise<Blob> {
   const photos = (await getPhotos(projectId)).filter((p) => !p.hidden || used.has(p.id))
   const stickerIds = [...new Set(doc.items.flatMap((i) => (i.kind === 'sticker' && i.ref.set === 'user' ? [i.ref.id] : [])))]
   const stickers = (await db.stickers.bulkGet(stickerIds)).filter((s): s is UserStickerRecord => !!s)
+  const bg = doc.background
+  const backgrounds = bg.kind === 'image' && bg.source.set === 'user' ? (await db.backgrounds.bulkGet([bg.source.id])).filter((b): b is UserBackgroundRecord => !!b) : []
   const families = new Set(doc.items.flatMap((i) => (i.kind === 'text' ? [i.style.fontFamily] : [])))
   const fonts = (await listFonts()).filter((f) => families.has(f.family))
   const thumb = await getThumb(projectId)
@@ -138,6 +151,7 @@ export async function exportBackup(projectId: string): Promise<Blob> {
       thumb: ref(files, `thumbs/${p.id}`, p.thumb),
     })),
     stickers: stickers.map((s) => ({ id: s.id, name: s.name, width: s.width, height: s.height, createdAt: s.createdAt, deleted: s.deleted, blob: ref(files, `stickers/${s.id}`, s.blob) })),
+    backgrounds: backgrounds.map((b) => ({ id: b.id, name: b.name, width: b.width, height: b.height, createdAt: b.createdAt, deleted: b.deleted, blob: ref(files, `backgrounds/${b.id}`, b.blob) })),
     fonts: fonts.map((f) => {
       const file = `fonts/${f.id}-${f.fileName}`
       files.push([file, f.blob])
@@ -167,7 +181,7 @@ function readManifest(files: Unzipped): Manifest {
   } catch {
     throw new InvalidBackupError(INVALID)
   }
-  if (!m || m.app !== 'seamless' || m.backupVersion !== 1 || !Array.isArray(m.photos) || !Array.isArray(m.stickers) || !Array.isArray(m.fonts))
+  if (!m || m.app !== 'seamless' || m.backupVersion !== 1 || !Array.isArray(m.photos) || !Array.isArray(m.stickers) || !Array.isArray(m.fonts) || !Array.isArray(m.backgrounds ?? []))
     throw new InvalidBackupError(INVALID)
   const version = (m.project as { schemaVersion?: unknown } | undefined)?.schemaVersion
   if (typeof version !== 'number' || version < 1) throw new InvalidBackupError(INVALID)
@@ -178,9 +192,10 @@ function readManifest(files: Unzipped): Manifest {
     throw new InvalidBackupError(INVALID)
   }
   if (!Array.isArray(m.project.items) || !m.project.background || typeof m.project.slides !== 'number') throw new InvalidBackupError(INVALID)
-  const refs = [...m.photos.flatMap((p) => [p.blob, p.preview, p.thumb]), ...m.stickers.map((s) => s.blob), ...m.fonts.map((f) => f.blob), ...(m.thumb ? [m.thumb] : [])]
+  m.backgrounds ??= []
+  const refs = [...m.photos.flatMap((p) => [p.blob, p.preview, p.thumb]), ...m.stickers.map((s) => s.blob), ...m.backgrounds.map((b) => b.blob), ...m.fonts.map((f) => f.blob), ...(m.thumb ? [m.thumb] : [])]
   if (!refs.every((r) => isRef(r) && Object.hasOwn(files, r.file) && files[r.file] instanceof Uint8Array)) throw new InvalidBackupError(INVALID)
-  if (!m.photos.every((p) => typeof p.id === 'string') || !m.stickers.every((s) => typeof s.id === 'string')) throw new InvalidBackupError(INVALID)
+  if (!m.photos.every((p) => typeof p.id === 'string') || !m.stickers.every((s) => typeof s.id === 'string') || !m.backgrounds.every((b) => typeof b.id === 'string')) throw new InvalidBackupError(INVALID)
   return m
 }
 
@@ -201,10 +216,12 @@ export async function importBackup(file: Blob): Promise<string> {
     importedAt: p.importedAt,
   }))
   const stickers: UserStickerRecord[] = m.stickers.map((s) => ({ id: s.id, name: s.name, width: s.width, height: s.height, createdAt: s.createdAt, ...(s.deleted ? { deleted: true } : {}), blob: blob(s.blob) }))
+  const backgrounds: UserBackgroundRecord[] = (m.backgrounds ?? []).map((b) => ({ id: b.id, name: b.name, width: b.width, height: b.height, createdAt: b.createdAt, ...(b.deleted ? { deleted: true } : {}), blob: blob(b.blob) }))
   const fonts: UserFontRecord[] = m.fonts.map((f) => ({ id: crypto.randomUUID(), family: f.family, fileName: f.fileName, createdAt: f.createdAt, blob: blob(f.blob) }))
-  await db.transaction('rw', [db.projects, db.photos, db.thumbs, db.stickers, db.fonts], async () => {
+  await db.transaction('rw', [db.projects, db.photos, db.thumbs, db.stickers, db.backgrounds, db.fonts], async () => {
     await db.photos.bulkPut(photos)
     for (const s of stickers) if (!(await db.stickers.get(s.id))) await db.stickers.put(s)
+    for (const b of backgrounds) if (!(await db.backgrounds.get(b.id))) await db.backgrounds.put(b)
     for (const f of fonts) if (!(await db.fonts.where('family').equals(f.family).count())) await db.fonts.put(f)
     if (m.thumb) await db.thumbs.put({ projectId: doc.id, blob: blob(m.thumb) })
     await db.projects.put(doc)

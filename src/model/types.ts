@@ -133,8 +133,16 @@ export type Background =
   | { kind: 'linear'; angle: number; stops: { offset: number; color: string }[] }
   | { kind: 'photo'; photoId: string; blur: number; dim: number }
   | { kind: 'pattern'; style: PatternStyle; colors: string[]; seed: number }
+  | { kind: 'image'; source: BackgroundSource; fit: 'cover' | 'tile'; scale: number; blur: number; dim: number }
 
-export type PatternStyle = 'waves' | 'blobs' | 'radial' | 'grain'
+export interface BackgroundSource {
+  set: 'library' | 'user'
+  id: string
+}
+
+export type TextureStyle = 'paper' | 'linen' | 'kraft' | 'marble' | 'terrazzo' | 'concrete' | 'clouds' | 'mesh' | 'bokeh' | 'watercolor' | 'plaster'
+
+export type PatternStyle = 'waves' | 'blobs' | 'radial' | 'grain' | TextureStyle
 
 export interface TemplateRef {
   templateId: string

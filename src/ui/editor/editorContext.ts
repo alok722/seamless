@@ -12,6 +12,7 @@ export interface EditorContextValue {
   photos: PhotoRecord[]
   images: Map<string, ImageBitmap>
   stickers: Map<string, HTMLCanvasElement>
+  backgroundImage: ImageBitmap | null
   addFiles(files: File[]): Promise<PhotoRecord[]>
   removePhoto(id: string): Promise<void>
   hiddenPhotoIds: Set<string>

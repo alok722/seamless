@@ -54,6 +54,11 @@ test('a photo background whose photo is missing becomes white', () => {
   expect(reidentify(source(), ['p1']).doc.background).toEqual({ kind: 'solid', color: '#ffffff' })
 })
 
+test('an image background keeps its source', () => {
+  const background = { kind: 'image' as const, source: { set: 'user' as const, id: 'u1' }, fit: 'tile' as const, scale: 0.5, blur: 0, dim: 0 }
+  expect(reidentify({ ...source(), background }, ['p1']).doc.background).toEqual(background)
+})
+
 test('backup file name', () => {
   expect(backupFileName('Goa / 2026')).toBe('Goa - 2026.seamless')
   expect(backupFileName('')).toBe('seamless.seamless')
