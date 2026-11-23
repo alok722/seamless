@@ -1,11 +1,24 @@
 import { canvasSize, FORMATS, MAX_SLIDES } from './formats'
 import { isParked } from './geometry'
-import type { Format, PhotoItem, ProjectDoc } from './types'
+import type { Format, Item, PhotoItem, ProjectDoc } from './types'
 
 interface PhotoSize {
   id: string
   width: number
   height: number
+}
+
+export const PHOTO_STYLE = { opacity: 1, cornerRadius: 0, borderWidth: 0, borderColor: '#ffffff' }
+
+export function photoIdOf(it: Item): string | null {
+  return it.kind === 'photo' ? it.photoId : null
+}
+
+export function usedPhotoIds(doc: Pick<ProjectDoc, 'items' | 'background'>): Set<string> {
+  const ids = new Set<string>()
+  for (const it of doc.items) if (it.kind === 'photo' && it.photoId) ids.add(it.photoId)
+  if (doc.background.kind === 'photo') ids.add(doc.background.photoId)
+  return ids
 }
 
 const clampSlides = (n: number) => (Number.isFinite(n) ? Math.min(MAX_SLIDES, Math.max(1, Math.round(n))) : 1)
@@ -14,7 +27,7 @@ export function createProject(init: { name?: string; format?: Format; slides?: n
   const now = Date.now()
   return {
     id: crypto.randomUUID(),
-    schemaVersion: 1,
+    schemaVersion: 2,
     name: init.name ?? 'Untitled',
     format: init.format ?? 'portrait',
     slides: clampSlides(init.slides ?? 1),
@@ -70,6 +83,7 @@ export function newPhotoItem(photo: PhotoSize, center: { x: number; y: number },
     photoId: photo.id,
     crop: { focusX: 0.5, focusY: 0.5, zoom: 1 },
     origin: 'user',
+    ...PHOTO_STYLE,
   }
 }
 
@@ -88,5 +102,6 @@ export function stripLayout(photos: PhotoSize[], doc: ProjectDoc): PhotoItem[] {
     photoId: photo.id,
     crop: { focusX: 0.5, focusY: 0.5, zoom: 1 },
     origin: 'user',
+    ...PHOTO_STYLE,
   }))
 }

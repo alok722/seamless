@@ -2,6 +2,7 @@ import { expect, test } from 'vitest'
 import { createProject } from '../model/project'
 import { item } from '../model/testHelpers'
 import type { Item, PhotoItem, ProjectDoc } from '../model/types'
+import { assetsOf } from './assets'
 import { renderSlide, renderStrip, type ImageSource } from './renderSlide'
 
 function solid(color: string, w = 100, h = 100) {
@@ -39,7 +40,7 @@ function doc2Slides(items: Item[]): ProjectDoc {
 }
 
 function imgs(map: Record<string, ImageSource>) {
-  return new Map(Object.entries(map))
+  return assetsOf(new Map(Object.entries(map)))
 }
 
 function rgb(c: HTMLCanvasElement, x: number, y: number) {
@@ -112,6 +113,14 @@ test('cover crop uses image center for mismatched aspect', () => {
   ctx.fillRect(50, 0, 150, 100)
   const d = doc2Slides([photo('h', { x: 0, y: 0, width: 100, height: 100 })])
   expect(rgb(renderSlide(d, imgs({ h: half }), 0), 2, 50)).toEqual([0, 0, 255])
+})
+
+test('renderStrip background reaches the last column when width rounds up', () => {
+  const d: ProjectDoc = { ...createProject({ slides: 2, format: 'landscape' }), background: { kind: 'solid', color: '#00ff00' } }
+  const c = renderStrip(d, imgs({}), 160)
+  expect(c.width).toBe(611)
+  const a = c.getContext('2d')!.getImageData(610, 80, 1, 1).data
+  expect([a[0], a[1], a[2], a[3]]).toEqual([0, 255, 0, 255])
 })
 
 test('renderStrip is whole canvas scaled to target height', () => {

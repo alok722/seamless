@@ -1,12 +1,20 @@
+import { migrateDoc } from '../model/migrate'
 import type { PhotoRecord, ProjectDoc } from '../model/types'
 import { db } from './db'
 
 export async function listProjects(): Promise<ProjectDoc[]> {
-  return db.projects.orderBy('modifiedAt').reverse().toArray()
+  return (await db.projects.orderBy('modifiedAt').reverse().toArray()).flatMap((raw) => {
+    try {
+      return [migrateDoc(raw)]
+    } catch {
+      return []
+    }
+  })
 }
 
-export function getProject(id: string): Promise<ProjectDoc | undefined> {
-  return db.projects.get(id)
+export async function getProject(id: string): Promise<ProjectDoc | undefined> {
+  const raw = await db.projects.get(id)
+  return raw && migrateDoc(raw)
 }
 
 export async function saveProject(doc: ProjectDoc): Promise<void> {
@@ -51,8 +59,9 @@ export async function deleteProject(id: string): Promise<void> {
 
 export async function duplicateProject(id: string): Promise<ProjectDoc> {
   return db.transaction('rw', db.projects, db.photos, db.thumbs, async () => {
-    const src = await db.projects.get(id)
-    if (!src) throw new Error(`Project ${id} not found`)
+    const raw = await db.projects.get(id)
+    if (!raw) throw new Error(`Project ${id} not found`)
+    const src = migrateDoc(raw)
     const now = Date.now()
     const copyId = crypto.randomUUID()
     const photos = await db.photos.where('projectId').equals(id).toArray()
@@ -64,11 +73,17 @@ export async function duplicateProject(id: string): Promise<ProjectDoc> {
       name: `${src.name} copy`,
       createdAt: now,
       modifiedAt: now,
-      items: src.items.map((it) => ({
-        ...it,
-        id: crypto.randomUUID(),
-        photoId: it.photoId ? (idMap.get(it.photoId) ?? null) : null,
-      })),
+      items: src.items.map((it) =>
+        it.kind === 'photo'
+          ? { ...it, id: crypto.randomUUID(), photoId: it.photoId ? (idMap.get(it.photoId) ?? null) : null }
+          : { ...it, id: crypto.randomUUID() },
+      ),
+      background:
+        src.background.kind === 'photo' && idMap.has(src.background.photoId)
+          ? { ...src.background, photoId: idMap.get(src.background.photoId)! }
+          : src.background.kind === 'photo'
+            ? { kind: 'solid', color: '#ffffff' }
+            : src.background,
     }
     await db.projects.put(copy)
     const thumb = await db.thumbs.get(id)

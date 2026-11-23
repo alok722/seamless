@@ -20,6 +20,7 @@ export function ExportDialog({ onClose }: { onClose(): void }) {
   const [error, setError] = useState<string | null>(null)
   const busy = progress !== null
   const parked = doc.items.filter((it) => isParked(it, canvasSize(doc).width)).length
+  const empty = doc.items.filter((it) => it.kind === 'photo' && !it.photoId && !isParked(it, canvasSize(doc).width)).length
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -78,6 +79,11 @@ export function ExportDialog({ onClose }: { onClose(): void }) {
           </label>
         )}
         {parked > 0 && <p className="modal__warn">{parked} item(s) outside the canvas won't be exported</p>}
+        {empty > 0 && (
+          <p className="modal__warn" data-testid="export-empty-warning">
+            {empty} empty photo frame{empty === 1 ? '' : 's'} will export as background
+          </p>
+        )}
         {error && <p className="modal__error" role="alert">Export failed: {error}</p>}
         {progress && (
           <p className="panel__hint" data-testid="export-progress" aria-live="polite">

@@ -121,5 +121,5 @@ function ProjectProps() {
 
 export function PropertiesPanel() {
   const selected = useEditor((s) => (s.selectedIds.length === 1 ? s.doc.items.find((i) => i.id === s.selectedIds[0]) : undefined))
-  return <aside className="panel panel--right">{selected ? <ItemProps key={selected.id} item={selected} /> : <ProjectProps />}</aside>
+  return <aside className="panel panel--right">{selected?.kind === 'photo' ? <ItemProps key={selected.id} item={selected} /> : <ProjectProps />}</aside>
 }

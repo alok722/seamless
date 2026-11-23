@@ -1,5 +1,5 @@
 import { beforeEach, expect, test } from 'vitest'
-import { createProject } from '../model/project'
+import { createProject, photoIdOf } from '../model/project'
 import { item } from '../model/testHelpers'
 import type { PhotoRecord } from '../model/types'
 import { db } from './db'
@@ -69,7 +69,7 @@ test('duplicateProject remaps photo ids', async () => {
   expect(c.name).toBe('Goa copy')
   expect(c.id).not.toBe(d.id)
   expect(ph).toHaveLength(1)
-  expect(c.items[0].photoId).toBe(ph[0].id)
+  expect(photoIdOf(c.items[0])).toBe(ph[0].id)
   expect(ph[0].id).not.toBe('x')
   expect(await getPhotos(d.id)).toHaveLength(1)
 })
@@ -90,7 +90,7 @@ test('duplicateProject drops photo ids not owned by the project', async () => {
   const d = { ...createProject(), items: [item({ photoId: 'foreign' })] }
   await saveProject(d)
   const c = await duplicateProject(d.id)
-  expect(c.items[0].photoId).toBeNull()
+  expect(photoIdOf(c.items[0])).toBeNull()
 })
 
 test('saveExistingProject does not resurrect a deleted project', async () => {

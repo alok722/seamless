@@ -6,35 +6,75 @@ export interface Crop {
   zoom: number
 }
 
-export interface PhotoItem {
+export interface BaseItem {
   id: string
-  kind: 'photo'
   x: number
   y: number
   width: number
   height: number
   rotation: number
-  photoId: string | null
-  crop: Crop
+  opacity: number
   origin: 'template' | 'user'
 }
 
-export type Item = PhotoItem
+export interface PhotoItem extends BaseItem {
+  kind: 'photo'
+  photoId: string | null
+  crop: Crop
+  cornerRadius: number
+  borderWidth: number
+  borderColor: string
+}
 
-export interface Background {
-  kind: 'solid'
+export interface TextStyle {
+  fontFamily: string
+  fontSize: number
+  fontWeight: 400 | 700
   color: string
+  align: 'left' | 'center' | 'right'
+  letterSpacing: number
+  lineHeight: number
+  uppercase: boolean
+  stroke: { color: string; width: number } | null
+  shadow: { color: string; blur: number; offsetX: number; offsetY: number } | null
+  pill: { color: string; padding: number } | null
+}
+
+export interface TextItem extends BaseItem {
+  kind: 'text'
+  text: string
+  style: TextStyle
+}
+
+export type StickerRef = { set: 'emoji'; code: string } | { set: 'builtin'; id: string }
+
+export interface StickerItem extends BaseItem {
+  kind: 'sticker'
+  ref: StickerRef
+  flipX: boolean
+}
+
+export type Item = PhotoItem | TextItem | StickerItem
+
+export type Background =
+  | { kind: 'solid'; color: string }
+  | { kind: 'linear'; angle: number; stops: { offset: number; color: string }[] }
+  | { kind: 'photo'; photoId: string; blur: number; dim: number }
+
+export interface TemplateRef {
+  templateId: string
+  background: Background | null
 }
 
 export interface ProjectDoc {
   id: string
-  schemaVersion: 1
+  schemaVersion: 2
   name: string
   format: Format
   slides: number
   background: Background
   items: Item[]
-  templateRef: null
+  templateRef: TemplateRef | null
   createdAt: number
   modifiedAt: number
 }

@@ -12,7 +12,7 @@ export function PhotosPanel() {
   const [busy, setBusy] = useState(false)
 
   const used = new Map<string, number>()
-  for (const it of items) if (it.photoId) used.set(it.photoId, (used.get(it.photoId) ?? 0) + 1)
+  for (const it of items) if (it.kind === 'photo' && it.photoId) used.set(it.photoId, (used.get(it.photoId) ?? 0) + 1)
 
   const addToView = (id: string) => {
     const p = photos.find((x) => x.id === id)

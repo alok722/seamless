@@ -2,6 +2,7 @@ import { zipSync } from 'fflate'
 import { canvasSize } from '../model/formats'
 import { isParked, itemsOnSlide } from '../model/geometry'
 import type { ProjectDoc } from '../model/types'
+import { assetsOf, blurredCover } from '../render/assets'
 import { renderSlide, type ImageSource } from '../render/renderSlide'
 
 export interface ExportOptions {
@@ -25,6 +26,27 @@ function toBlob(canvas: HTMLCanvasElement, type: string, quality: number): Promi
   )
 }
 
+async function loadBackground(
+  doc: ProjectDoc,
+  loadImage: (photoId: string) => Promise<ImageBitmap>,
+  width: number,
+  height: number,
+): Promise<HTMLCanvasElement | null> {
+  const bg = doc.background
+  if (bg.kind !== 'photo') return null
+  let bmp: ImageBitmap
+  try {
+    bmp = await loadImage(bg.photoId)
+  } catch (err) {
+    throw new Error('Could not load the background photo', { cause: err })
+  }
+  try {
+    return blurredCover(bmp, width, height, bg.blur)
+  } finally {
+    bmp.close()
+  }
+}
+
 export async function exportZip(
   doc: ProjectDoc,
   loadImage: (photoId: string) => Promise<ImageBitmap>,
@@ -36,9 +58,10 @@ export async function exportZip(
   const ext = opts.type === 'jpeg' ? 'jpg' : 'png'
   const files: Record<string, Uint8Array> = {}
   const cache = new Map<string, ImageBitmap>()
+  const background = await loadBackground(doc, loadImage, width, height)
   try {
     for (let i = 0; i < doc.slides; i++) {
-      const ids = new Set(itemsOnSlide(live, i, height).flatMap((it) => (it.photoId ? [it.photoId] : [])))
+      const ids = new Set(itemsOnSlide(live, i, height).flatMap((it) => (it.kind === 'photo' && it.photoId ? [it.photoId] : [])))
       for (const [id, bmp] of cache)
         if (!ids.has(id)) {
           bmp.close()
@@ -52,7 +75,7 @@ export async function exportZip(
           throw new Error(`Could not load a photo on slide ${i + 1}`, { cause: err })
         }
       }
-      const blob = await toBlob(renderSlide(doc, cache as Map<string, ImageSource>, i), mime, opts.quality)
+      const blob = await toBlob(renderSlide(doc, assetsOf(cache as Map<string, ImageSource>, background), i), mime, opts.quality)
       files[slideFileName(i, ext)] = new Uint8Array(await blob.arrayBuffer())
       opts.onProgress?.(i + 1, doc.slides)
     }

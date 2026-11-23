@@ -1,3 +1,4 @@
+import { PHOTO_STYLE } from './project'
 import type { PhotoItem } from './types'
 
 export function item(partial: Partial<PhotoItem> = {}): PhotoItem {
@@ -12,6 +13,7 @@ export function item(partial: Partial<PhotoItem> = {}): PhotoItem {
     photoId: null,
     crop: { focusX: 0.5, focusY: 0.5, zoom: 1 },
     origin: 'user',
+    ...PHOTO_STYLE,
     ...partial,
   }
 }

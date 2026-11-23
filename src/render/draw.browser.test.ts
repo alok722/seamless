@@ -1,0 +1,99 @@
+import { expect, test } from 'vitest'
+import { createProject } from '../model/project'
+import { item } from '../model/testHelpers'
+import type { ProjectDoc } from '../model/types'
+import { assetsOf, backgroundCanvas, blurredCover } from './assets'
+import { drawBackground, drawItem } from './draw'
+import { renderSlide } from './renderSlide'
+
+function solid(color: string, w = 100, h = 100) {
+  const c = document.createElement('canvas')
+  c.width = w
+  c.height = h
+  const ctx = c.getContext('2d')!
+  ctx.fillStyle = color
+  ctx.fillRect(0, 0, w, h)
+  return c
+}
+
+function surface(w: number, h: number, fill?: string) {
+  const c = document.createElement('canvas')
+  c.width = w
+  c.height = h
+  const ctx = c.getContext('2d')!
+  if (fill) {
+    ctx.fillStyle = fill
+    ctx.fillRect(0, 0, w, h)
+  }
+  return { c, ctx }
+}
+
+function px(c: HTMLCanvasElement, x: number, y: number) {
+  return [...c.getContext('2d')!.getImageData(x, y, 1, 1).data]
+}
+
+const red = solid('#ff0000')
+
+test('rounded corner leaves background pixels', () => {
+  const { c, ctx } = surface(100, 100, '#ffffff')
+  drawItem(ctx, item({ photoId: 'r', width: 100, height: 100, cornerRadius: 40 }), assetsOf(new Map([['r', red]])))
+  expect(px(c, 2, 2).slice(0, 3)).toEqual([255, 255, 255])
+  expect(px(c, 50, 50).slice(0, 3)).toEqual([255, 0, 0])
+})
+
+test('border is drawn inside the frame', () => {
+  const { c, ctx } = surface(140, 140, '#ffffff')
+  drawItem(ctx, item({ photoId: 'r', x: 20, y: 20, width: 100, height: 100, borderWidth: 10, borderColor: '#000000' }), assetsOf(new Map([['r', red]])))
+  expect(px(c, 25, 70).slice(0, 3)).toEqual([0, 0, 0])
+  expect(px(c, 19, 70).slice(0, 3)).toEqual([255, 255, 255])
+  expect(px(c, 70, 70).slice(0, 3)).toEqual([255, 0, 0])
+})
+
+test('opacity 0.5 halves the alpha', () => {
+  const { c, ctx } = surface(100, 100)
+  drawItem(ctx, item({ photoId: 'r', width: 100, height: 100, opacity: 0.5 }), assetsOf(new Map([['r', red]])))
+  expect(Math.abs(px(c, 50, 50)[3] - 128)).toBeLessThanOrEqual(2)
+})
+
+test('linear gradient spans the whole canvas', () => {
+  const d: ProjectDoc = {
+    ...createProject({ slides: 3 }),
+    background: { kind: 'linear', angle: 0, stops: [{ offset: 0, color: '#000000' }, { offset: 1, color: '#ffffff' }] },
+  }
+  const a = assetsOf()
+  expect(px(renderSlide(d, a, 0), 0, 675)[0]).toBeLessThanOrEqual(2)
+  expect(px(renderSlide(d, a, 2), 1079, 675)[0]).toBeGreaterThanOrEqual(253)
+  expect(Math.abs(px(renderSlide(d, a, 1), 540, 675)[0] - 128)).toBeLessThanOrEqual(4)
+})
+
+test('blurred photo background has no dark fade at the edges', () => {
+  const d: ProjectDoc = { ...createProject({ slides: 2 }), background: { kind: 'photo', photoId: 'r', blur: 60, dim: 0 } }
+  const bg = blurredCover(red, 2160, 1350, 60)
+  const { c, ctx } = surface(2160, 1350)
+  drawBackground(ctx, d, assetsOf(new Map(), bg), 2160, 1350)
+  const center = px(c, 1080, 675)
+  for (const [x, y] of [
+    [0, 0],
+    [2159, 1349],
+    [0, 1349],
+  ]) {
+    const p = px(c, x, y)
+    for (let i = 0; i < 4; i++) expect(Math.abs(p[i] - center[i])).toBeLessThanOrEqual(3)
+  }
+})
+
+test('backgroundCanvas builds the blurred photo only for photo backgrounds with a loaded photo', () => {
+  const solidDoc = createProject()
+  expect(backgroundCanvas(solidDoc, new Map([['r', red]]))).toBeNull()
+  const photoDoc: ProjectDoc = { ...createProject(), background: { kind: 'photo', photoId: 'r', blur: 10, dim: 0 } }
+  expect(backgroundCanvas(photoDoc, new Map())).toBeNull()
+  const c = backgroundCanvas(photoDoc, new Map([['r', red]]))!
+  expect(px(c, Math.floor(c.width / 2), Math.floor(c.height / 2)).slice(0, 3)).toEqual([255, 0, 0])
+})
+
+test('photo background dim darkens it', () => {
+  const d: ProjectDoc = { ...createProject(), background: { kind: 'photo', photoId: 'r', blur: 0, dim: 0.5 } }
+  const { c, ctx } = surface(1080, 1350)
+  drawBackground(ctx, d, assetsOf(new Map(), blurredCover(red, 1080, 1350, 0)), 1080, 1350)
+  expect(Math.abs(px(c, 540, 675)[0] - 128)).toBeLessThanOrEqual(3)
+})

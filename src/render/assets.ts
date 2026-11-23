@@ -1,0 +1,53 @@
+import { coverSourceRect } from '../model/geometry'
+import { canvasSize } from '../model/formats'
+import type { ProjectDoc, StickerRef } from '../model/types'
+
+export type ImageSource = ImageBitmap | HTMLImageElement | HTMLCanvasElement
+
+export interface Assets {
+  photos: Map<string, ImageSource>
+  stickers: Map<string, ImageSource>
+  background: HTMLCanvasElement | null
+}
+
+export function assetsOf(
+  photos: Map<string, ImageSource> = new Map(),
+  background: HTMLCanvasElement | null = null,
+  stickers: Map<string, ImageSource> = new Map(),
+): Assets {
+  return { photos, stickers, background }
+}
+
+export function stickerKey(ref: StickerRef): string {
+  return ref.set === 'emoji' ? `emoji:${ref.code}` : `builtin:${ref.id}`
+}
+
+export function sizeOf(img: ImageSource): { width: number; height: number } {
+  return img instanceof HTMLImageElement ? { width: img.naturalWidth, height: img.naturalHeight } : { width: img.width, height: img.height }
+}
+
+export function backgroundCanvas(doc: ProjectDoc, photos: Map<string, ImageSource>): HTMLCanvasElement | null {
+  const bg = doc.background
+  if (bg.kind !== 'photo') return null
+  const img = photos.get(bg.photoId)
+  if (!img) return null
+  const { width, height } = canvasSize(doc)
+  return blurredCover(img, width, height, bg.blur)
+}
+
+const MAX_EDGE = 1600
+
+export function blurredCover(img: ImageSource, w: number, h: number, blur: number): HTMLCanvasElement {
+  const scale = Math.min(1, MAX_EDGE / Math.max(w, h))
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.max(1, Math.round(w * scale))
+  canvas.height = Math.max(1, Math.round(h * scale))
+  const ctx = canvas.getContext('2d')!
+  const extra = 3 * blur * scale
+  const dw = canvas.width + 2 * extra
+  const dh = canvas.height + 2 * extra
+  const { sx, sy, sw, sh } = coverSourceRect(sizeOf(img), { width: dw, height: dh }, { focusX: 0.5, focusY: 0.5, zoom: 1 })
+  if (blur > 0) ctx.filter = `blur(${blur * scale}px)`
+  ctx.drawImage(img, sx, sy, sw, sh, -extra, -extra, dw, dh)
+  return canvas
+}

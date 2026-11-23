@@ -1,0 +1,75 @@
+import { coverSourceRect } from '../model/geometry'
+import type { Item, PhotoItem, ProjectDoc } from '../model/types'
+import { sizeOf, type Assets, type ImageSource } from './assets'
+
+type Ctx = CanvasRenderingContext2D
+
+export function roundedRectPath(ctx: Ctx, w: number, h: number, r: number, inset = 0): void {
+  const x = inset
+  const y = inset
+  const rw = Math.max(0, w - 2 * inset)
+  const rh = Math.max(0, h - 2 * inset)
+  const radius = Math.max(0, Math.min(r, rw / 2, rh / 2))
+  ctx.beginPath()
+  if (radius > 0) ctx.roundRect(x, y, rw, rh, radius)
+  else ctx.rect(x, y, rw, rh)
+}
+
+export function drawBackground(ctx: Ctx, doc: ProjectDoc, assets: Assets, w: number, h: number): void {
+  const bg = doc.background
+  if (bg.kind === 'solid') {
+    ctx.fillStyle = bg.color
+    ctx.fillRect(0, 0, w, h)
+    return
+  }
+  if (bg.kind === 'linear') {
+    const rad = (bg.angle * Math.PI) / 180
+    const dx = Math.cos(rad)
+    const dy = Math.sin(rad)
+    const half = (Math.abs(w * dx) + Math.abs(h * dy)) / 2
+    const g = ctx.createLinearGradient(w / 2 - dx * half, h / 2 - dy * half, w / 2 + dx * half, h / 2 + dy * half)
+    for (const s of bg.stops) g.addColorStop(Math.min(1, Math.max(0, s.offset)), s.color)
+    ctx.fillStyle = g
+    ctx.fillRect(0, 0, w, h)
+    return
+  }
+  ctx.fillStyle = '#ffffff'
+  ctx.fillRect(0, 0, w, h)
+  if (assets.background) ctx.drawImage(assets.background, 0, 0, w, h)
+  if (bg.dim > 0) {
+    ctx.fillStyle = `rgba(0,0,0,${bg.dim})`
+    ctx.fillRect(0, 0, w, h)
+  }
+}
+
+export function drawPhoto(ctx: Ctx, item: PhotoItem, img: ImageSource | undefined): void {
+  const { width: w, height: h } = item
+  if (w <= 0 || h <= 0) return
+  if (img) {
+    const { sx, sy, sw, sh } = coverSourceRect(sizeOf(img), item, item.crop)
+    if (sw > 0 && sh > 0) {
+      ctx.save()
+      roundedRectPath(ctx, w, h, item.cornerRadius)
+      ctx.clip()
+      ctx.drawImage(img, sx, sy, sw, sh, 0, 0, w, h)
+      ctx.restore()
+    }
+  }
+  if (item.borderWidth > 0) {
+    const bw = Math.min(item.borderWidth, w / 2, h / 2)
+    roundedRectPath(ctx, w, h, Math.max(0, item.cornerRadius - bw / 2), bw / 2)
+    ctx.lineWidth = bw
+    ctx.strokeStyle = item.borderColor
+    ctx.stroke()
+  }
+}
+
+export function drawItem(ctx: Ctx, item: Item, assets: Assets): void {
+  ctx.save()
+  ctx.translate(item.x + item.width / 2, item.y + item.height / 2)
+  ctx.rotate((item.rotation * Math.PI) / 180)
+  ctx.translate(-item.width / 2, -item.height / 2)
+  ctx.globalAlpha *= item.opacity
+  if (item.kind === 'photo') drawPhoto(ctx, item, item.photoId ? assets.photos.get(item.photoId) : undefined)
+  ctx.restore()
+}

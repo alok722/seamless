@@ -157,8 +157,9 @@ export function CanvasView() {
         }}
       >
         <Layer>
-          <Rect name="canvas-bg" x={0} y={0} width={width} height={height} fill={doc.background.color} />
-          {doc.items.map((it) => (
+          <Rect name="canvas-bg" x={0} y={0} width={width} height={height} fill={doc.background.kind === 'solid' ? doc.background.color : '#ffffff'} />
+          {doc.items.map((it) =>
+            it.kind !== 'photo' ? null : (
             <PhotoNode
               key={it.id}
               item={it}
@@ -167,7 +168,8 @@ export function CanvasView() {
               draggable={!spaceHeld}
               handlers={handlers}
             />
-          ))}
+            ),
+          )}
         </Layer>
         <Layer listening={false}>
           <SlideGuides width={width} height={height} slides={doc.slides} scale={vp.scale} />

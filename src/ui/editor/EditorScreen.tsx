@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'wouter'
 import { importFiles } from '../../import/importPhotos'
 import type { PhotoRecord, ProjectDoc } from '../../model/types'
+import { usedPhotoIds } from '../../model/project'
+import { assetsOf, backgroundCanvas } from '../../render/assets'
 import { renderStrip } from '../../render/renderSlide'
 import { attachAutosave } from '../../storage/autosave'
 import { addPhotos, deletePhoto, getPhotos } from '../../storage/photosRepo'
@@ -23,7 +25,7 @@ import { createViewportStore } from './viewportStore'
 
 function thumbnail(doc: ProjectDoc, images: Map<string, ImageBitmap>): Promise<Blob | null> {
   try {
-    const canvas = renderStrip(doc, images, 160)
+    const canvas = renderStrip(doc, assetsOf(images, backgroundCanvas(doc, images)), 160)
     return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.8))
   } catch {
     return Promise.resolve(null)
@@ -60,14 +62,14 @@ function EditorLoaded({ initialDoc, initialPhotos }: { initialDoc: ProjectDoc; i
     return () => {
       store.getState().endGesture()
       autosave.detach()
-      const used = new Set(store.getState().doc.items.map((i) => i.photoId))
+      const used = usedPhotoIds(store.getState().doc)
       for (const id of hiddenIds) if (!used.has(id)) void deletePhoto(id)
     }
   }, [store])
 
   useEffect(() => {
     if (thumbDone.current) return
-    const needed = new Set(store.getState().doc.items.flatMap((i) => (i.photoId ? [i.photoId] : [])))
+    const needed = usedPhotoIds(store.getState().doc)
     if ([...needed].some((id) => !images.has(id))) return
     thumbDone.current = true
     const doc = store.getState().doc
@@ -114,7 +116,7 @@ function EditorLoaded({ initialDoc, initialPhotos }: { initialDoc: ProjectDoc; i
       },
       hiddenPhotoIds: hidden,
       removePhoto: async (id) => {
-        if (store.getState().doc.items.some((i) => i.photoId === id)) return
+        if (usedPhotoIds(store.getState().doc).has(id)) return
         hiddenRef.current.add(id)
         setHidden(new Set(hiddenRef.current))
       },
