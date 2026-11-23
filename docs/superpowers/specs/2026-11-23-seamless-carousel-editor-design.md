@@ -301,10 +301,20 @@ Order, revised with the owner on 2026-11-23 after trying milestone 1 ("it seems 
    - background: solid, gradient, blurred photo
    - text with a bundled font library, styling and presets
    - emoji picker and a starter sticker set
-3. **Layout tools:** snapping and guides, multi-select and marquee, align/distribute, group, lock/hide, Layers panel, copy/paste, context menu, shape masks, shadow, flip.
-4. **Photo adjustments and preview:** adjustments, filter presets, phone-frame preview.
-5. **More stickers and text depth:** shapes, sticker uploads ("My stickers"), more sticker packs, custom font upload.
-6. **Template depth and polish:** grow to hundreds of templates, SCRL-style recreations, save-as-template, "Re-layout for N slides" (§7.13), project backup export/import.
+   - pulled in at the owner's request: phone-frame preview (§7.10), sample photos in the template browser, a product landing home page
+3. **Aesthetic templates** (owner request, 2026-11-23, after reviewing Canva collages and SCRL's public screenshots): templates that look designed, not just arranged.
+   - Frame shapes: masks for circle, arch, heart, soft blob, torn-paper edges and curved bands that span slides (spec §7.12 "mask" now applies).
+   - Frame styles from SCRL's public "Frames" picker: polaroid (thick bottom), keyline (thin dark line inside a white border), film border; drop shadow on frames.
+   - Decorations as items: torn paper strips and paper cards (a new `shape` item kind), tape, and theme text.
+   - Backgrounds: abstract generated backgrounds — layered soft waves (like the home illustration), blobs, radial washes, paper grain — seeded so each looks different; plus multi-stop gradients.
+   - Black and white as a per-photo filter (first filter; full adjustments stay in M5).
+   - Themes: a theme bundles background, frame style, shape, filter and decorations; themes × generated layouts give hundreds of distinct templates. Theme set at minimum: minimal, black & white, soft waves, scrapbook, polaroid wall, film, torn paper, curves, party, editorial, vintage, pastel.
+   - New layout families: curved bands, torn bands, inset prints on a full-bleed photo, polaroid wall.
+   - Recreations are of SCRL's public styles only, rebuilt in code; no SCRL assets are copied.
+4. **Layout tools:** snapping and guides, multi-select and marquee, align/distribute, group, lock/hide, Layers panel, copy/paste, context menu, flip.
+5. **Photo adjustments:** adjustments and filter presets with intensity, export parity.
+6. **More stickers and text depth:** shapes, sticker uploads ("My stickers"), more sticker packs, custom font upload, italic faces.
+7. **Template depth and polish:** save-as-template, "Re-layout for N slides" (§7.13), project backup export/import.
 
 Then the follow-up list (§3), starting with text behind subject.
 
