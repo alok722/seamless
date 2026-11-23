@@ -12,7 +12,7 @@ async function loadFull(id: string): Promise<ImageBitmap> {
   return createImageBitmap(rec.blob, { imageOrientation: 'from-image' })
 }
 
-export function ExportDialog({ onClose }: { onClose(): void }) {
+export function ExportDialog({ onClose, onExported }: { onClose(): void; onExported?(): void }) {
   const doc = useEditor((s) => s.doc)
   const [type, setType] = useState<'jpeg' | 'png'>('jpeg')
   const [quality, setQuality] = useState(0.95)
@@ -40,6 +40,7 @@ export function ExportDialog({ onClose }: { onClose(): void }) {
         onProgress: (k, n) => setProgress(k < n ? `Rendering slide ${k + 1} of ${n}` : 'Packing ZIP…'),
       })
       downloadBlob(blob, zipFileName(doc.name))
+      onExported?.()
       onClose()
     } catch (err) {
       const cause = err instanceof Error && err.cause instanceof Error ? ` (${err.cause.message})` : ''

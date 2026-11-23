@@ -3,6 +3,7 @@ import { FORMATS } from '../../model/formats'
 import { newPhotoItem } from '../../model/project'
 import { BlobImage } from '../BlobImage'
 import { PHOTO_ACCEPT } from '../../import/importPhotos'
+import { EmptyState } from './EmptyState'
 import { FillEmptyButton } from './FillEmptyButton'
 import { PHOTO_DRAG_TYPE, useEditor, useEditorContext } from './editorContext'
 
@@ -52,7 +53,13 @@ export function PhotosPanel() {
           }}
         />
       </div>
-      <p className="panel__hint">Drag onto a frame to replace its photo, or onto empty canvas to add one. Double-click to add.</p>
+      {photos.some((p) => used.has(p.id) || !hiddenPhotoIds.has(p.id)) ? (
+        <p className="panel__hint">Drag onto a frame to replace its photo, or onto empty canvas to add one. Double-click to add.</p>
+      ) : (
+        <EmptyState art="photos" title="Your photos live here">
+          Add a handful, then drag them onto the frames. They never leave this device.
+        </EmptyState>
+      )}
       {nothingSelected && <FillEmptyButton />}
       <div className="photo-grid">
         {photos.map((p) => {

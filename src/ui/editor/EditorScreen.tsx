@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useSearch } from 'wouter'
 import { importFiles, PHOTO_ACCEPT } from '../../import/importPhotos'
 import type { PhotoRecord, ProjectDoc } from '../../model/types'
@@ -18,6 +18,7 @@ import { BackgroundPanel } from './BackgroundPanel'
 import { CanvasView } from './CanvasView'
 import { EditorContext, type EditorContextValue } from './editorContext'
 import { ExportDialog } from './ExportDialog'
+import { ExportDone } from './ExportDone'
 import { LeftRail, type PanelKey } from './LeftRail'
 import { PhotosPanel } from './PhotosPanel'
 import { PreviewDialog } from './PreviewDialog'
@@ -70,6 +71,8 @@ function EditorLoaded({ initialDoc, initialPhotos }: { initialDoc: ProjectDoc; i
   const hiddenRef = useRef(new Set(hidden))
   const [exporting, setExporting] = useState(false)
   const [previewing, setPreviewing] = useState(false)
+  const [exported, setExported] = useState(0)
+  const hideExported = useCallback(() => setExported(0), [])
   const modal = exporting || previewing
   const images = usePhotoImages(photos)
   const stickers = useStickerImages(store)
@@ -226,7 +229,8 @@ function EditorLoaded({ initialDoc, initialPhotos }: { initialDoc: ProjectDoc; i
             if (added) store.getState().setPhoto(target, added.id)
           }}
         />
-        {exporting && <ExportDialog onClose={() => setExporting(false)} />}
+        {exporting && <ExportDialog onClose={() => setExporting(false)} onExported={() => setExported((n) => n + 1)} />}
+        <div role="status">{exported > 0 && <ExportDone key={exported} onDone={hideExported} />}</div>
         {previewing && <PreviewDialog onClose={() => setPreviewing(false)} />}
       </div>
     </EditorContext.Provider>

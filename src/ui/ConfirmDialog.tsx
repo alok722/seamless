@@ -1,4 +1,5 @@
 import { useEffect, useId } from 'react'
+import './editor/brand.css'
 
 export function ConfirmDialog({
   title,

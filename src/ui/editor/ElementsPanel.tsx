@@ -17,6 +17,7 @@ import { EMOJI, EMOJI_CATEGORIES, searchEmoji } from '../../stickers/emoji'
 import { stickerKey } from '../../render/assets'
 import { importStickerFile, STICKER_ACCEPT } from '../../stickers/userStickers'
 import { useEditor, useEditorContext } from './editorContext'
+import { EmptyState } from './EmptyState'
 import { FRAME_PRESETS, framePhoto, framePreview, type FramePreset } from './frames'
 import { freeSpot, slideCenterNearView } from './placement'
 
@@ -153,7 +154,11 @@ function MyStickers({ onAdd }: { onAdd(s: UserStickerRecord): void }) {
         <ImagePlus size={15} strokeWidth={1.75} /> Upload stickers
       </button>
       <p className="panel__hint">PNG, SVG or WebP, up to 5 MB each. They stay on this device.</p>
-      {stickers && stickers.length === 0 && <p className="panel__hint">No stickers yet.</p>}
+      {stickers && stickers.length === 0 && (
+        <EmptyState art="stickers" title="Make it yours">
+          Upload a logo, a doodle or a cut-out and it waits here for every project.
+        </EmptyState>
+      )}
       <div className="sticker-grid">
         {stickers?.map((s) => (
           <div key={s.id} className="my-sticker">

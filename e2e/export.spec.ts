@@ -67,3 +67,12 @@ test('editor shortcuts do nothing while the export dialog is open', async ({ pag
   await expect(page.getByTestId('export-go')).toBeHidden()
   expect((await state(page)).selectedIds).toHaveLength(1)
 })
+
+test('a finished export says the ZIP is saved', async ({ page }) => {
+  await newProjectWith(page, three)
+  await page.getByTestId('export-open').click()
+  const dl = page.waitForEvent('download')
+  await page.getByTestId('export-go').click()
+  await dl
+  await expect(page.getByTestId('export-done')).toContainText('2 slides')
+})

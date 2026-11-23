@@ -6,127 +6,6 @@
     var(--pop-bg);
 }
 
-.home .topnav {
-  top: 12px;
-  margin: 12px 0 0;
-  padding: 0 16px;
-  background: none;
-  border-bottom: 0;
-  backdrop-filter: none;
-}
-
-.home .topnav__inner {
-  max-width: 1120px;
-  height: 60px;
-  padding: 0 8px 0 16px;
-  gap: 12px;
-  border: 1px solid var(--pop-line);
-  border-radius: var(--pill);
-  background: color-mix(in srgb, var(--pop-surface) 78%, transparent);
-  backdrop-filter: saturate(1.6) blur(16px);
-  box-shadow:
-    0 1px 2px color-mix(in srgb, var(--pop-ink) 6%, transparent),
-    0 14px 34px -18px color-mix(in srgb, var(--pop-violet) 45%, transparent);
-}
-
-.home .brand {
-  gap: 10px;
-  border-radius: var(--pill);
-}
-
-.home .brand__name {
-  font-size: 17px;
-  font-weight: 800;
-  letter-spacing: -0.035em;
-}
-
-.home .topnav__nav {
-  gap: 4px;
-}
-
-.home .topnav__link {
-  height: 40px;
-  padding: 0 14px;
-  border-radius: var(--pill);
-  color: var(--text);
-  font-weight: 600;
-}
-
-.home .topnav__link:hover {
-  background: var(--pop-cream);
-  color: var(--text);
-}
-
-.home .topnav__link:focus-visible,
-.home .topnav .btn--icon:focus-visible,
-.home .brand:focus-visible {
-  outline: 2px solid var(--pop-violet);
-  outline-offset: 2px;
-}
-
-.topnav__count {
-  min-width: 30px;
-  padding: 1px 7px;
-  border-radius: var(--pill);
-  background: var(--pop-yellow);
-  color: var(--pop-ink);
-  font-size: 11.5px;
-  font-weight: 800;
-  line-height: 18px;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-}
-
-.home .topnav .btn--icon {
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  border-radius: 50%;
-  color: var(--text);
-}
-
-.home .topnav .btn--icon:hover:not(:disabled) {
-  background: var(--pop-cream);
-  color: var(--text);
-}
-
-.topnav__cta {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  height: 44px;
-  margin-left: 6px;
-  padding: 0 18px 0 20px;
-  border: 2px solid var(--pop-ink);
-  border-radius: var(--pill);
-  background: var(--pop-pink);
-  color: var(--pop-ink);
-  font: inherit;
-  font-size: 14.5px;
-  font-weight: 750;
-  white-space: nowrap;
-  cursor: pointer;
-  box-shadow: 0 3px 0 var(--pop-violet);
-  transition:
-    transform 0.12s ease,
-    box-shadow 0.12s ease;
-}
-
-.topnav__cta:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 4px 0 var(--pop-violet);
-}
-
-.topnav__cta:active {
-  transform: translateY(2px);
-  box-shadow: 0 1px 0 var(--pop-violet);
-}
-
-.topnav__cta:focus-visible {
-  outline: 3px solid var(--pop-violet);
-  outline-offset: 3px;
-}
-
 .home .hero {
   position: relative;
   isolation: isolate;
@@ -654,63 +533,12 @@
   .compose__nudge {
     display: none;
   }
-
-  .home .topnav__label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-
-  .home .topnav__link {
-    padding: 0 10px;
-  }
 }
 
 @media (max-width: 600px) {
   .home {
     --hero-fade-start: 760px;
     --hero-fade-end: 1100px;
-  }
-
-  .home .topnav {
-    top: 8px;
-    margin-top: 8px;
-    padding: 0 10px;
-  }
-
-  .home .topnav__inner {
-    height: 54px;
-    padding: 0 5px 0 10px;
-  }
-
-  .home .topnav__nav {
-    gap: 0;
-  }
-
-  .home .topnav__link {
-    height: 38px;
-    padding: 0 7px;
-    gap: 5px;
-  }
-
-  .home .topnav .btn--icon {
-    width: 38px;
-    height: 38px;
-  }
-
-  .topnav__count {
-    min-width: 0;
-    padding: 1px 6px;
-  }
-
-  .topnav__cta {
-    height: 40px;
-    margin-left: 4px;
-    padding: 0 12px 0 14px;
-    font-size: 13.5px;
   }
 
   .home .hero {
@@ -798,30 +626,13 @@
   }
 }
 
-@media (max-width: 440px) {
-  .topnav__cta {
-    position: relative;
-  }
-
-  .home .brand__name,
-  .topnav__cta-more {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .hero__sticker,
   .hero__sparkle {
     animation: none;
   }
 
-  .home .compose .btn--primary,
-  .topnav__cta {
+  .home .compose .btn--primary {
     transition: none;
   }
 }

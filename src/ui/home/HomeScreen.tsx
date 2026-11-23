@@ -1,11 +1,10 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ArchiveRestore, ArrowRight, LayoutTemplate, Search, ShieldCheck, X } from 'lucide-react'
+import { ArchiveRestore, Search, ShieldCheck, X } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { Link, useLocation } from 'wouter'
+import { useLocation } from 'wouter'
 import { FORMATS } from '../../model/formats'
 import { createProject } from '../../model/project'
 import type { Format } from '../../model/types'
-import { BrandMark } from '../BrandMark'
 import { CreditsDialog } from './CreditsDialog'
 import { useTitle } from '../useTitle'
 import { useImportProgress, withImportProgress } from '../importProgress'
@@ -13,8 +12,7 @@ import { useNotices } from '../notices'
 import { usePersistence } from '../persistence'
 import { BACKUP_ACCEPT, importBackup, InvalidBackupError } from '../../storage/backup'
 import { listProjects, saveProject } from '../../storage/projectsRepo'
-import { IDEAS } from '../../templates/ideas'
-import { ThemeToggle } from '../ThemeToggle'
+import { PillNav } from '../PillNav'
 import { CtaBand } from './CtaBand'
 import { Hero } from './Hero'
 import { NewCarousel } from './NewCarousel'
@@ -126,37 +124,12 @@ export function HomeScreen() {
         if (files.length && !busy) void startWithFiles(files)
       }}
     >
-      <header className="topnav">
-        <div className="topnav__inner">
-          <Link href="/" className="brand" aria-label="Seamless home">
-            <BrandMark size={28} />
-            <span className="brand__name">Seamless</span>
-          </Link>
-          <nav className="topnav__nav">
-            <Link href="/templates" className="topnav__link">
-              <LayoutTemplate size={16} strokeWidth={2} aria-hidden="true" />
-              <span className="topnav__label">Templates</span>
-              <span className="topnav__count">{IDEAS.length}</span>
-            </Link>
-            <button className="topnav__link" data-testid="import-backup" data-tip="Open a .seamless backup file as a new project, from this or another device." data-tip-align="end" aria-description="Open a .seamless backup file as a new project, from this or another device." disabled={restoring} onClick={() => backupInput.current?.click()}>
-              <ArchiveRestore size={16} strokeWidth={2} aria-hidden="true" /> <span className="topnav__label">{restoring ? 'Importing…' : 'Import backup'}</span>
-            </button>
-            <input ref={backupInput} type="file" accept={BACKUP_ACCEPT} hidden data-testid="import-backup-input" onChange={(e) => void restore(e)} />
-            <ThemeToggle />
-            <button
-              className="topnav__cta"
-              data-testid="start-creating"
-              onClick={() => {
-                const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches
-                document.querySelector('.compose')?.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'center' })
-                document.querySelector<HTMLElement>('[data-testid="new-with-photos"]')?.focus({ preventScroll: true })
-              }}
-            >
-              Start<span className="topnav__cta-more"> creating</span> <ArrowRight size={16} strokeWidth={2.4} aria-hidden="true" />
-            </button>
-          </nav>
-        </div>
-      </header>
+      <PillNav active="home">
+        <button className="topnav__link" data-testid="import-backup" data-tip="Open a .seamless backup file as a new project, from this or another device." data-tip-align="end" aria-description="Open a .seamless backup file as a new project, from this or another device." disabled={restoring} onClick={() => backupInput.current?.click()}>
+          <ArchiveRestore size={16} strokeWidth={2} aria-hidden="true" /> <span className="topnav__label">{restoring ? 'Importing…' : 'Import backup'}</span>
+        </button>
+        <input ref={backupInput} type="file" accept={BACKUP_ACCEPT} hidden data-testid="import-backup-input" onChange={(e) => void restore(e)} />
+      </PillNav>
 
       <main className="home__main">
         {backupError && (

@@ -2,6 +2,7 @@ import { useState, type DragEvent, type MouseEvent } from 'react'
 import { Eye, EyeOff, Group, Image, Lock, LockOpen, Shapes, Smile, Type } from 'lucide-react'
 import type { Item } from '../../model/types'
 import { useEditor, useEditorContext } from './editorContext'
+import { EmptyState } from './EmptyState'
 import { layerName, layerRows, type LayerRow } from './layers'
 
 const LAYER_DRAG_TYPE = 'application/x-seamless-layer'
@@ -72,7 +73,9 @@ export function LayersPanel() {
     <aside className="panel" aria-label="Layers" data-testid="layers-panel">
       <h2>Layers</h2>
       {rows.length === 0 ? (
-        <p className="panel__hint">Nothing on the canvas yet.</p>
+        <EmptyState art="layers" title="A blank canvas, full of promise">
+          Add a photo, some text or a sticker and it stacks up here.
+        </EmptyState>
       ) : (
         <ul className="layers" onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && setDrop(null)}>
           {rows.map((row) => {

@@ -7,6 +7,7 @@ import { inOccasion, OCCASION_FILTERS } from '../../templates/ideas/occasions'
 import { ideaPreviewUrl } from '../../templates/ideas/preview'
 import type { TemplateOption } from '../../templates/types'
 import { useStoredChoice } from './useStoredChoice'
+import './templates.css'
 
 const OCCASION_KEYS = OCCASION_FILTERS.map((o) => o.id)
 
@@ -89,15 +90,15 @@ export function IdeaGallery({
   useEffect(() => {
     const el = row.current
     const chip = el?.querySelector<HTMLElement>('[aria-pressed="true"]')
-    if (wide || !el || !chip) return
+    if (!el || !chip) return
     el.scrollLeft = chip.offsetLeft - (el.clientWidth - chip.offsetWidth) / 2
-  }, [wide, occasion])
+  }, [occasion])
 
   return (
     <>
       <div ref={row} className={wide ? 'chips chips--occasions' : 'chips chips--occasions chips--tight chips--scroll'} role="group" aria-label="Filter by occasion">
         {present.map((o) => (
-          <button key={o.id} className="chip" data-testid={`${testPrefix}-occasion-${o.id}`} aria-pressed={occasion === o.id} onClick={() => setOccasion(o.id)}>
+          <button key={o.id} className="chip" data-hue={OCCASION_KEYS.indexOf(o.id) % 5} data-testid={`${testPrefix}-occasion-${o.id}`} aria-pressed={occasion === o.id} onClick={() => setOccasion(o.id)}>
             {o.name}
           </button>
         ))}

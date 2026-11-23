@@ -271,3 +271,10 @@ test('the closing band opens the photo picker', async ({ page }) => {
   await (await chooser).setFiles(['tests/fixtures/red.jpg'])
   await expect(page).toHaveURL(/\/p\//)
 })
+
+test('start creating from the templates page lands on the photo button', async ({ page }) => {
+  await page.goto('/templates')
+  await page.getByTestId('start-creating').click()
+  await expect(page).toHaveURL(/\/$/)
+  await expect(page.getByTestId('new-with-photos')).toBeFocused()
+})

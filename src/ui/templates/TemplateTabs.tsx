@@ -2,6 +2,7 @@ import { LayoutGrid, Sparkles } from 'lucide-react'
 import { useRef } from 'react'
 import { IDEAS } from '../../templates/ideas'
 import { TEMPLATE_KINDS, type TemplateKind } from './templateKind'
+import './templates.css'
 
 const TABS: Record<TemplateKind, { label: string; short: string; long: string; Icon: typeof Sparkles }> = {
   design: { label: 'Design', short: `${IDEAS.length} styled`, long: `${IDEAS.length} ready-made carousels with colour, text and stickers`, Icon: Sparkles },

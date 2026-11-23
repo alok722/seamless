@@ -8,8 +8,8 @@
   --muted: #55555f;
   --subtle: #6b6b76;
   --faint: #a3a3ad;
-  --accent: #0966d0;
-  --accent-soft: #e8f1fd;
+  --accent: #5b2ee0;
+  --accent-soft: #efeafe;
   --danger: #c62828;
   --danger-solid: #c62828;
   --danger-solid-hover: #a51f1f;
@@ -58,8 +58,8 @@
   --muted: #b0b0b8;
   --subtle: #8f8f99;
   --faint: #55555e;
-  --accent: #4ea1ff;
-  --accent-soft: #11243b;
+  --accent: #a78bff;
+  --accent-soft: #241a45;
   --danger: #ff6b6b;
   --danger-solid: #c93030;
   --danger-solid-hover: #ad2a2a;
@@ -98,8 +98,8 @@
     --muted: #b0b0b8;
     --subtle: #8f8f99;
     --faint: #55555e;
-    --accent: #4ea1ff;
-    --accent-soft: #11243b;
+    --accent: #a78bff;
+    --accent-soft: #241a45;
     --danger: #ff6b6b;
   --danger-solid: #c93030;
   --danger-solid-hover: #ad2a2a;
@@ -1704,7 +1704,7 @@ button.topnav__link:disabled {
 }
 
 .phone__dot[aria-current='true'] {
-  background: #0966d0;
+  background: var(--accent);
 }
 
 .phone__caption {

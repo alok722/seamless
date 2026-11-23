@@ -12,6 +12,7 @@ import { MiniCanvas } from '../MiniCanvas'
 import { BlobImage } from '../BlobImage'
 import { notifyFailures } from '../notices'
 import { useEditor, useEditorContext } from './editorContext'
+import { EmptyState } from './EmptyState'
 import { ColorField } from './fields/ColorField'
 import { SliderField } from './fields/SliderField'
 
@@ -193,6 +194,11 @@ function MyBackgrounds({ bg, set }: { bg: Background; set(b: Background): void }
         <ImagePlus size={15} strokeWidth={1.75} /> {busy > 0 ? `Adding ${busy === 1 ? 'image' : `${busy} images`}…` : 'Upload images'}
       </button>
       <p className="panel__hint">JPG, PNG or WebP up to 25 MB. Stays on this device.</p>
+      {mine && mine.length === 0 && (
+        <EmptyState art="backgrounds" title="Your backdrops go here" compact>
+          Upload a texture or a favourite shot to reuse it anywhere.
+        </EmptyState>
+      )}
       {mine && mine.length > 0 && (
         <div className="bg-library bg-library--mine">
           {mine.map((b, i) => {
@@ -339,7 +345,9 @@ export function BackgroundPanel() {
 
       <h3>Your photos</h3>
       {visible.length === 0 ? (
-        <p className="panel__hint">Add photos to use one as a blurred background.</p>
+        <EmptyState art="photos" title="No photos yet" compact>
+          Add some in Photos, then blur one into a soft backdrop.
+        </EmptyState>
       ) : (
         <div className="photo-grid photo-grid--small">
           {visible.map((p, i) => (

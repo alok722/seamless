@@ -1,6 +1,6 @@
-import { ArrowLeft, Minus, Plus } from 'lucide-react'
+import { Minus, Plus } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useLocation } from 'wouter'
+import { useLocation } from 'wouter'
 import { FORMATS, MAX_SLIDES } from '../../model/formats'
 import { createProject } from '../../model/project'
 import type { Format } from '../../model/types'
@@ -8,9 +8,11 @@ import { assetsOf, type ImageSource } from '../../render/assets'
 import { saveProject } from '../../storage/projectsRepo'
 import { applyTemplate } from '../../templates/apply'
 import { familyName, FAMILIES, listDesigned, listTemplates } from '../../templates/catalog'
+import { IDEAS } from '../../templates/ideas'
+import { OCCASIONS } from '../../templates/ideas/occasions'
 import type { TemplateOption } from '../../templates/types'
-import { BrandMark } from '../BrandMark'
 import { useNotices } from '../notices'
+import { PillNav } from '../PillNav'
 import { loadSamples } from '../samples'
 import { useTitle } from '../useTitle'
 import { IdeaGallery } from './IdeaGallery'
@@ -21,6 +23,7 @@ import { TagChips } from './TagChips'
 import { ThemeChips } from './ThemeChips'
 import { isShown, type Look } from './themeFilter'
 import { useStoredChoice } from './useStoredChoice'
+import './templates.css'
 
 const MAX_PHOTOS = 40
 const placeholderId = (i: number) => `placeholder-${i}`
@@ -107,25 +110,17 @@ export function TemplateBrowserScreen() {
   }
 
   return (
-    <div className="page">
-      <header className="topnav">
-        <div className="topnav__inner">
-          <Link href="/" className="brand" aria-label="Seamless home">
-            <BrandMark />
-            <span className="brand__name">Seamless</span>
-          </Link>
-          <Link href="/" className="topnav__link">
-            <ArrowLeft size={15} strokeWidth={2} /> All projects
-          </Link>
-        </div>
-      </header>
+    <div className="page tb">
+      <PillNav active="templates" />
       <main className="home__main">
-        <div className="compose__head">
-          <div>
-            <h1 className="compose__title">Templates</h1>
-            <p className="compose__sub">{kind === 'design' ? 'Pick a design, then swap in your photos. Text and stickers stay editable.' : 'Pick a layout, then fill its frames with your photos.'}</p>
-          </div>
-        </div>
+        <header className="tb-head">
+          <h1 className="tb-head__title">
+            Pick a look. <span className="tb-mark">Add your photos.</span>
+          </h1>
+          <p className="tb-head__sub">
+            <span className="tb-head__count">{IDEAS.length}</span> designs for {OCCASIONS.length} occasions, plus hundreds of classic layouts. Swap in your photos; text and stickers stay editable.
+          </p>
+        </header>
         <div className="tpl-kind">
           <TemplateTabs value={kind} onChange={setKind} testPrefix="tb" wide />
         </div>

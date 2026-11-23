@@ -6,6 +6,7 @@ import { BrandMark } from '../BrandMark'
 import { ThemeToggle } from '../ThemeToggle'
 import { useTitle } from '../useTitle'
 import { SaveIndicator } from './SaveIndicator'
+import './brand.css'
 
 function NameField() {
   const { store } = useEditorContext()
@@ -44,6 +45,7 @@ export function TopBar({ onExport, onPreview, inert }: { onExport(): void; onPre
       <Link href="/" className="btn btn--ghost topbar__home" aria-label="Back to projects" title="All projects">
         <ChevronLeft size={16} strokeWidth={1.75} />
         <BrandMark size={22} />
+        <span className="topbar__brand">Seamless</span>
       </Link>
       <NameField />
       <div className="topbar__group">
@@ -73,10 +75,10 @@ export function TopBar({ onExport, onPreview, inert }: { onExport(): void; onPre
       <div className="topbar__spacer" />
       <SaveIndicator />
       <ThemeToggle />
-      <button className="btn" data-testid="preview-open" onClick={onPreview} title="Preview on a phone">
+      <button className="btn pop-btn pop-btn--yellow" data-testid="preview-open" onClick={onPreview} title="Preview on a phone">
         <Smartphone size={16} strokeWidth={1.75} /> Preview
       </button>
-      <button className="btn btn--primary" data-testid="export-open" onClick={onExport}>
+      <button className="btn btn--primary pop-btn" data-testid="export-open" onClick={onExport}>
         <Download size={16} strokeWidth={1.75} /> Export ZIP
       </button>
     </header>
