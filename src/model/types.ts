@@ -40,6 +40,22 @@ export interface PhotoShadow {
   offsetY: number
 }
 
+export type FilterId = 'none' | 'bw' | 'noir' | 'warm' | 'cool' | 'film' | 'vivid' | 'fade' | 'vintage' | 'matte'
+
+export interface Adjustments {
+  exposure: number
+  contrast: number
+  saturation: number
+  warmth: number
+  tint: number
+  highlights: number
+  shadows: number
+  fade: number
+  vignette: number
+  sharpen: number
+  grain: number
+}
+
 export interface PhotoItem extends BaseItem {
   kind: 'photo'
   photoId: string | null
@@ -50,7 +66,9 @@ export interface PhotoItem extends BaseItem {
   mask: Mask
   frame: FrameStyle
   shadow: PhotoShadow | null
-  filter: 'none' | 'bw'
+  filter: FilterId
+  filterAmount?: number
+  adjust?: Partial<Adjustments>
   flipX?: boolean
 }
 

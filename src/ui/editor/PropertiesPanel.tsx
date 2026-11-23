@@ -7,6 +7,7 @@ import { maskPath } from '../../render/masks'
 import { MiniCanvas } from '../MiniCanvas'
 import { AlignBar } from './AlignBar'
 import { toggleLock } from './commands'
+import { AdjustPanel } from './AdjustPanel'
 import { useEditor, useEditorContext } from './editorContext'
 import { ColorField } from './fields/ColorField'
 import { FillEmptyButton } from './FillEmptyButton'
@@ -183,10 +184,6 @@ function ItemProps({ item }: { item: PhotoItem }) {
           Shadow
         </label>
         <label className="toggle">
-          <input type="checkbox" data-testid="prop-bw" checked={item.filter === 'bw'} onChange={(e) => s.updateItems([item.id], { filter: e.target.checked ? 'bw' : 'none' })} />
-          Black and white
-        </label>
-        <label className="toggle">
           <input type="checkbox" data-testid="prop-flip-photo" checked={!!item.flipX} onChange={(e) => s.updateItems([item.id], { flipX: e.target.checked })} />
           Flip horizontally
         </label>
@@ -220,6 +217,7 @@ function ItemProps({ item }: { item: PhotoItem }) {
         value={item.opacity}
         mutate={(d, v) => withPhoto(d, item.id, (it) => (it.opacity = v))}
       />
+      <AdjustPanel items={[item]} />
       <Arrange />
     </>
   )
@@ -368,10 +366,19 @@ function ProjectProps() {
 export function PropertiesPanel() {
   const selected = useEditor((s) => (s.selectedIds.length === 1 ? s.doc.items.find((i) => i.id === s.selectedIds[0]) : undefined))
   const many = useEditor((s) => s.selectedIds.length > 1)
+  const photos = useEditor(
+    useShallow((s) => {
+      const sel = s.doc.items.filter((i) => s.selectedIds.includes(i.id))
+      return sel.length > 1 && sel.every((i) => i.kind === 'photo') ? (sel as PhotoItem[]) : []
+    }),
+  )
   return (
     <aside className="panel panel--right">
       {many ? (
-        <MultiProps />
+        <>
+          <MultiProps />
+          {photos.length > 0 && <AdjustPanel items={photos} />}
+        </>
       ) : selected?.kind === 'photo' ? (
         <ItemProps key={selected.id} item={selected} />
       ) : selected?.kind === 'shape' ? (

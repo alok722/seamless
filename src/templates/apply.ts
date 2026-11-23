@@ -1,6 +1,7 @@
 import { readingOrder } from '../model/geometry'
 import { PHOTO_STYLE } from '../model/project'
 import type { Background, Crop, PhotoItem, ProjectDoc } from '../model/types'
+import { themeById } from './themes'
 import type { TemplateOption } from './types'
 
 const WHITE: Background = { kind: 'solid', color: '#ffffff' }
@@ -24,17 +25,30 @@ export function templatePhotos(doc: ProjectDoc, allPhotoIds: string[]): { ids: s
   return { ids, count: Math.max(1, ids.length, frames.length) }
 }
 
+function carry(slot: PhotoItem, from: PhotoItem | undefined, themeFilter: PhotoItem['filter'] | undefined): PhotoItem {
+  if (!from) return slot
+  const out = { ...slot, crop: from.crop }
+  if (from.filter !== 'none' && from.filter !== themeFilter) {
+    out.filter = from.filter
+    if (from.filterAmount !== undefined) out.filterAmount = from.filterAmount
+  }
+  if (from.adjust) out.adjust = from.adjust
+  return out
+}
+
 export function applyTemplate(doc: ProjectDoc, option: TemplateOption, photoIds: (string | null)[]): ProjectDoc {
   const { layout } = option
   const unique = [...new Set(photoIds.filter((id): id is string => !!id))].slice(0, layout.slots.length)
   const placed = new Set(unique)
-  const crops = new Map<string, Crop>()
-  for (const it of doc.items) if (it.kind === 'photo' && it.photoId) crops.set(it.photoId, it.crop)
+  const carried = new Map<string, PhotoItem>()
+  for (const it of doc.items) if (it.kind === 'photo' && it.photoId) carried.set(it.photoId, it)
+  const oldTheme = doc.templateRef?.templateId.split('@')[1]
+  const themeFilter = oldTheme ? themeById(oldTheme)?.slot.filter : undefined
   const kept = doc.items.filter((it) => it.origin !== 'template' && !(it.kind === 'photo' && it.photoId && placed.has(it.photoId)))
   const rank = new Map(readingOrder(layout.slots.map((s, i) => ({ x: s.x, y: s.y, i }))).map((s, r) => [s.i, r]))
   const slots: PhotoItem[] = layout.slots.map((s, i) => {
     const photoId = unique[rank.get(i)!] ?? null
-    return {
+    const slot: PhotoItem = {
       id: crypto.randomUUID(),
       kind: 'photo',
       x: s.x,
@@ -44,11 +58,12 @@ export function applyTemplate(doc: ProjectDoc, option: TemplateOption, photoIds:
       rotation: s.rotation,
       origin: 'template',
       photoId,
-      crop: (photoId && crops.get(photoId)) || DEFAULT_CROP,
+      crop: DEFAULT_CROP,
       ...PHOTO_STYLE,
       ...layout.slotStyle,
       ...s.style,
     }
+    return carry(slot, photoId ? carried.get(photoId) : undefined, themeFilter)
   })
   const decorations = layout.decorations.map((d) => ({ ...d, id: crypto.randomUUID(), origin: 'template' as const }))
   const userChanged = !same(doc.background, doc.templateRef?.background ?? WHITE)
