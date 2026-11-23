@@ -82,7 +82,7 @@ export function familyName(key: TemplateOption['family'] | 'all'): string {
   return FAMILIES.find((f) => f.id === key)!.name
 }
 
-export const DESIGNED_TAGS =[...new Set(DESIGNED.flatMap((d) => d.tags))]
+export const DESIGNED_TAGS = [...new Set(DESIGNED.flatMap((d) => d.tags))]
 
 export function listDesigned(photoCount: number, slides: number, format: Format): TemplateOption[] {
   return DESIGNED.filter((d) => d.slides === slides && Math.abs(photoCount - d.slots) <= 2).map((d) => designedOption(d, slides, format))

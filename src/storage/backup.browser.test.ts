@@ -121,3 +121,11 @@ test('a damaged or foreign file is rejected and writes nothing', async () => {
   for (const file of bad) await expect(importBackup(file)).rejects.toBeInstanceOf(InvalidBackupError)
   expect({ projects: await db.projects.count(), photos: await db.photos.count() }).toEqual(before)
 })
+
+test('a manifest pointing at object built-ins instead of files is rejected', async () => {
+  const ref = { file: 'constructor', type: 'image/jpeg' }
+  const manifest = { app: 'seamless', backupVersion: 1, project: createProject(), photos: [{ id: 'p', name: 'x.jpg', width: 10, height: 10, blob: ref, preview: ref, thumb: ref }], stickers: [], fonts: [], thumb: null }
+  const before = await db.photos.count()
+  await expect(importBackup(new Blob([zipSync({ 'project.json': new TextEncoder().encode(JSON.stringify(manifest)) }) as BlobPart]))).rejects.toBeInstanceOf(InvalidBackupError)
+  expect(await db.photos.count()).toBe(before)
+})

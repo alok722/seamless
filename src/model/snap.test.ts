@@ -63,6 +63,13 @@ describe('equal spacing', () => {
     expect(r.spacings).toContainEqual({ axis: 'x', from: 100, to: 150, at: 250 })
   })
 
+  test('centres an item between its two neighbours', () => {
+    const r = snapWithSpacing(box(146, 0), [], [box(0, 0), box(300, 0)], 6)
+    expect(r.dx).toBe(4)
+    expect(r.spacings).toContainEqual({ axis: 'x', from: 100, to: 150, at: 50 })
+    expect(r.spacings).toContainEqual({ axis: 'x', from: 250, to: 300, at: 50 })
+  })
+
   test('snaps rows in a column too', () => {
     const r = snapWithSpacing(box(500, 364), [], [box(500, 0), box(500, 180)], 6)
     expect(r.dy).toBe(-4)

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { FORMATS, MAX_SLIDES } from '../../model/formats'
-import type { Format } from '../../model/types'
+import type { Format, ProjectDoc } from '../../model/types'
 import { templatePhotos } from '../../templates/apply'
 import { templateById } from '../../templates/catalog'
 import { useEditor, useEditorContext } from './editorContext'
@@ -10,7 +10,8 @@ export function SlideControls() {
   const { store, photos, hiddenPhotoIds } = useEditorContext()
   const slides = useEditor((s) => s.doc.slides)
   const format = useEditor((s) => s.doc.format)
-  const [offer, setOffer] = useState(false)
+  const current = useEditor((s) => s.doc)
+  const [offer, setOffer] = useState<ProjectDoc | null>(null)
   const photoIds = useMemo(() => photos.filter((p) => !hiddenPhotoIds.has(p.id)).map((p) => p.id), [photos, hiddenPhotoIds])
 
   const change = (apply: () => void) => {
@@ -19,7 +20,7 @@ export function SlideControls() {
     const doc = store.getState().doc
     if (doc === before) return
     const ref = doc.templateRef
-    setOffer(!!ref && !!templateById(ref.templateId, templatePhotos(doc, photoIds).count, doc.slides, doc.format))
+    setOffer(ref && templateById(ref.templateId, templatePhotos(doc, photoIds).count, doc.slides, doc.format) ? doc : null)
   }
 
   return (
@@ -59,7 +60,7 @@ export function SlideControls() {
           </option>
         ))}
       </select>
-      {offer && <RelayoutPrompt photoIds={photoIds} onClose={() => setOffer(false)} />}
+      {offer === current && <RelayoutPrompt photoIds={photoIds} onClose={() => setOffer(null)} />}
     </div>
   )
 }

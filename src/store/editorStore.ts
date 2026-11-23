@@ -91,8 +91,21 @@ function remeasure(prev: ProjectDoc, next: ProjectDoc, measure: EditorOptions['m
   return changed ? { ...next, items } : next
 }
 
+function claimEdited(prev: ProjectDoc, next: ProjectDoc): ProjectDoc {
+  if (next === prev) return next
+  const before = new Map(prev.items.map((i) => [i.id, i]))
+  let changed = false
+  const items = next.items.map((it) => {
+    const old = before.get(it.id)
+    if (it.origin !== 'template' || it.kind === 'photo' || !old || old === it) return it
+    changed = true
+    return { ...it, origin: 'user' as const }
+  })
+  return changed ? { ...next, items } : next
+}
+
 function touch(doc: ProjectDoc, mutate: (d: ProjectDoc) => void, measure?: EditorOptions['measureText']): ProjectDoc {
-  const next = remeasure(doc, produce(doc, mutate), measure)
+  const next = remeasure(doc, claimEdited(doc, produce(doc, mutate)), measure)
   if (next === doc) return doc
   return { ...next, modifiedAt: Math.max(Date.now(), doc.modifiedAt + 1) }
 }

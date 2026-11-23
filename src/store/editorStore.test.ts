@@ -441,3 +441,25 @@ describe('relayout', () => {
     expect(s.getState().canUndo).toBe(false)
   })
 })
+
+test('an edited template decoration becomes the user’s and survives a re-apply', () => {
+  const deco = { ...textItem({ id: 'cap', text: 'LISBON' }), origin: 'template' as const }
+  const option = { id: 'grid:0', family: 'grid', name: 'Grid', layout: { slots: [], slotStyle: {}, background: null, decorations: [deco] } } as never
+  const s = createEditorStore(createProject())
+  s.getState().applyTemplate(option, [])
+  const cap = s.getState().doc.items.find((i) => i.kind === 'text')!
+  s.getState().commit((d) => {
+    const it = d.items.find((i) => i.id === cap.id)
+    if (it?.kind === 'text') it.text = 'PORTO'
+  })
+  s.getState().applyTemplate(option, [])
+  const texts = s.getState().doc.items.filter((i) => i.kind === 'text').map((i) => (i.kind === 'text' ? i.text : ''))
+  expect(texts.sort()).toEqual(['LISBON', 'PORTO'])
+})
+
+test('moving items and reordering leave template decorations as template', () => {
+  const deco = { ...textItem({ id: 'cap', text: 'LISBON' }), origin: 'template' as const }
+  const s = createEditorStore({ ...createProject(), items: [deco, item({ id: 'p' })] })
+  s.getState().bringTo(['p'], 'back')
+  expect(s.getState().doc.items.find((i) => i.id === 'cap')!.origin).toBe('template')
+})

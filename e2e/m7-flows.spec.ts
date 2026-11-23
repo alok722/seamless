@@ -186,3 +186,12 @@ test('4 to 3 slides parks items, exports 3 slides and a parked item drags back',
   await page.mouse.up()
   await expect.poll(async () => (await doc(page)).items[parked].x).toBeLessThan(3 * 1080)
 })
+
+test('undoing the slide change withdraws the re-layout offer', async ({ page }) => {
+  await themedTenOnFour(page)
+  await page.getByTestId('slide-add').click()
+  await expect(page.getByTestId('relayout-prompt')).toBeVisible()
+  await page.getByTestId('undo').click()
+  await expect.poll(async () => (await doc(page)).slides).toBe(4)
+  await expect(page.getByTestId('relayout-prompt')).toBeHidden()
+})

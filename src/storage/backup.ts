@@ -148,8 +148,13 @@ export async function exportBackup(projectId: string): Promise<Blob> {
   return zipFiles([['project.json', new Blob([JSON.stringify(manifest)], { type: 'application/json' })], ...files])
 }
 
+const MAX_ENTRY = 256 * 1024 * 1024
+const MAX_TOTAL = 1024 * 1024 * 1024
+
 function unzipFile(bytes: Uint8Array): Promise<Unzipped> {
-  return new Promise((resolve, reject) => unzip(bytes, (err, data) => (err ? reject(new InvalidBackupError(INVALID)) : resolve(data))))
+  let total = 0
+  const filter = (f: { originalSize: number }) => f.originalSize <= MAX_ENTRY && (total += f.originalSize) <= MAX_TOTAL
+  return new Promise((resolve, reject) => unzip(bytes, { filter }, (err, data) => (err ? reject(new InvalidBackupError(INVALID)) : resolve(data))))
 }
 
 const isRef = (r: unknown): r is BlobRef => !!r && typeof (r as BlobRef).file === 'string' && typeof (r as BlobRef).type === 'string'
@@ -174,7 +179,7 @@ function readManifest(files: Unzipped): Manifest {
   }
   if (!Array.isArray(m.project.items) || !m.project.background || typeof m.project.slides !== 'number') throw new InvalidBackupError(INVALID)
   const refs = [...m.photos.flatMap((p) => [p.blob, p.preview, p.thumb]), ...m.stickers.map((s) => s.blob), ...m.fonts.map((f) => f.blob), ...(m.thumb ? [m.thumb] : [])]
-  if (!refs.every((r) => isRef(r) && files[r.file])) throw new InvalidBackupError(INVALID)
+  if (!refs.every((r) => isRef(r) && Object.hasOwn(files, r.file) && files[r.file] instanceof Uint8Array)) throw new InvalidBackupError(INVALID)
   if (!m.photos.every((p) => typeof p.id === 'string') || !m.stickers.every((s) => typeof s.id === 'string')) throw new InvalidBackupError(INVALID)
   return m
 }

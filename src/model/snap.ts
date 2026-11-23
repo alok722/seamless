@@ -74,6 +74,12 @@ function spacingOn(axis: 'x' | 'y', moving: Bounds, boxes: Bounds[], threshold: 
     if (Math.abs(d) > threshold || (best && Math.abs(best.d) <= Math.abs(d))) return
     best = { d, marks: [{ axis, from: gap.a.hi, to: gap.b.lo, at: middle(gap.a, gap.b) }, own] }
   }
+  if (before && after) {
+    const d = (before.hi + after.lo - m.lo - m.hi) / 2
+    const left = { axis, from: before.hi, to: m.lo + d, at: middle(before, m) }
+    const right = { axis, from: m.hi + d, to: after.lo, at: middle(m, after) }
+    if (Math.abs(d) <= threshold && m.hi - m.lo < after.lo - before.hi) best = { d, marks: [left, right] }
+  }
   for (const gap of gaps) {
     const size = gap.b.lo - gap.a.hi
     if (before) {
