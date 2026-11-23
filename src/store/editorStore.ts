@@ -161,6 +161,9 @@ export function createEditorStore(initial: ProjectDoc, options: EditorOptions = 
           if (a?.kind !== 'photo' || b?.kind !== 'photo' || a === b) return
           ;[a.photoId, b.photoId] = [b.photoId, a.photoId]
           ;[a.crop, b.crop] = [b.crop, a.crop]
+          ;[a.filter, b.filter] = [b.filter, a.filter]
+          ;[a.filterAmount, b.filterAmount] = [b.filterAmount, a.filterAmount]
+          ;[a.adjust, b.adjust] = [b.adjust, a.adjust]
         }),
 
       applyTemplate: (option, photoIds) => {

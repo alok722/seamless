@@ -4,6 +4,7 @@ import { canvasSize, FORMATS } from '../../model/formats'
 import type { FrameStyle, Mask, PhotoItem, ProjectDoc, ShapeItem, StickerItem } from '../../model/types'
 import { maskPath } from '../../render/masks'
 import { MiniCanvas } from '../MiniCanvas'
+import { AdjustPanel } from './AdjustPanel'
 import { useEditor, useEditorContext } from './editorContext'
 import { ColorField } from './fields/ColorField'
 import { FillEmptyButton } from './FillEmptyButton'
@@ -178,10 +179,6 @@ function ItemProps({ item }: { item: PhotoItem }) {
           <input type="checkbox" data-testid="prop-shadow-photo" checked={!!item.shadow} onChange={(e) => s.updateItems([item.id], { shadow: e.target.checked ? PHOTO_SHADOW : null })} />
           Shadow
         </label>
-        <label className="toggle">
-          <input type="checkbox" data-testid="prop-bw" checked={item.filter === 'bw'} onChange={(e) => s.updateItems([item.id], { filter: e.target.checked ? 'bw' : 'none' })} />
-          Black and white
-        </label>
       </div>
       <SliderField
         label="Corner radius"
@@ -212,6 +209,7 @@ function ItemProps({ item }: { item: PhotoItem }) {
         value={item.opacity}
         mutate={(d, v) => withPhoto(d, item.id, (it) => (it.opacity = v))}
       />
+      <AdjustPanel items={[item]} />
       <Arrange id={item.id} />
     </>
   )
@@ -330,9 +328,17 @@ function ProjectProps() {
 
 export function PropertiesPanel() {
   const selected = useEditor((s) => (s.selectedIds.length === 1 ? s.doc.items.find((i) => i.id === s.selectedIds[0]) : undefined))
+  const selectedIds = useEditor((s) => s.selectedIds)
+  const items = useEditor((s) => s.doc.items)
+  const group = selectedIds.length > 1 ? items.filter((i): i is PhotoItem => i.kind === 'photo' && selectedIds.includes(i.id)) : []
   return (
     <aside className="panel panel--right">
-      {selected?.kind === 'photo' ? (
+      {group.length > 1 && group.length === selectedIds.length ? (
+        <>
+          <h2>{group.length} photos</h2>
+          <AdjustPanel items={group} />
+        </>
+      ) : selected?.kind === 'photo' ? (
         <ItemProps key={selected.id} item={selected} />
       ) : selected?.kind === 'shape' ? (
         <ShapeProps key={selected.id} item={selected} />

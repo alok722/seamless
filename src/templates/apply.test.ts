@@ -66,6 +66,32 @@ describe('applyTemplate', () => {
     expect(b).toMatchObject({ mask: { kind: 'path', d: 'M0 0 L1 0 L1 1 Z' }, frame: 'none', shadow: null, filter: 'bw' })
   })
 
+  it('carries a photo filter, amount and adjustments to its new slot', () => {
+    const adjust = { exposure: 20, vignette: 30 }
+    const old = item({ id: 'old', photoId: 'a', filter: 'film', filterAmount: 40, adjust, cornerRadius: 99 })
+    const [a, b] = photos(applyTemplate(doc([old]), option(2), ['b', 'a']))
+    expect(b).toMatchObject({ photoId: 'a', filter: 'film', filterAmount: 40, adjust, cornerRadius: 12 })
+    expect(a).toMatchObject({ photoId: 'b', filter: 'none' })
+    expect(a.kind === 'photo' && a.adjust).toBeFalsy()
+  })
+
+  it('lets a photo filter win over a theme filter, and a theme filter fill in for none', () => {
+    const bwTheme = option(2, { slotStyle: { cornerRadius: 0, borderWidth: 0, borderColor: '#ffffff', filter: 'bw' } })
+    const own = item({ photoId: 'a', filter: 'warm', filterAmount: 70 })
+    const plain = item({ photoId: 'b', adjust: { contrast: 10 } })
+    const [a, b] = photos(applyTemplate(doc([own, plain]), bwTheme, ['a', 'b']))
+    expect(a).toMatchObject({ photoId: 'a', filter: 'warm', filterAmount: 70 })
+    expect(b).toMatchObject({ photoId: 'b', filter: 'bw', adjust: { contrast: 10 } })
+  })
+
+  it('drops a filter that only came from the previous theme', () => {
+    const fromTheme = item({ photoId: 'a', filter: 'bw' })
+    const next = applyTemplate(doc([fromTheme], { templateRef: { templateId: 'grid:0@bw', background: null } }), option(1), ['a'])
+    expect(photos(next)[0]).toMatchObject({ photoId: 'a', filter: 'none' })
+    const own = applyTemplate(doc([fromTheme], { templateRef: { templateId: 'grid:0', background: null } }), option(1), ['a'])
+    expect(photos(own)[0]).toMatchObject({ photoId: 'a', filter: 'bw' })
+  })
+
   it('keeps user text and stickers above slots', () => {
     const next = applyTemplate(doc([text('user'), item({ id: 'old', photoId: 'a' })]), option(2), ['a', 'b'])
     expect(next.items.map((i) => i.kind)).toEqual(['photo', 'photo', 'text'])

@@ -54,7 +54,7 @@ test('set arch mask and polaroid frame, undo', async ({ page }) => {
 test('bw filter exports grey', async ({ page }) => {
   await newProjectWith(page, ['tests/fixtures/red.jpg'])
   await selectItem(page, 0)
-  await page.getByTestId('prop-bw').click()
+  await page.getByTestId('adjust-preset-bw').click()
   await expect.poll(async () => (await doc(page)).items[0].filter).toBe('bw')
   const it = (await doc(page)).items[0]
   const [slide] = await exportPng(page)

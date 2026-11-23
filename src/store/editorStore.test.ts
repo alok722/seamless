@@ -231,6 +231,28 @@ test('swapPhotos swaps photo and crop', () => {
   expect(s.getState().doc.items[1]).toMatchObject({ photoId: 'pa', crop: { focusX: 0.2, zoom: 2 } })
 })
 
+test('swapPhotos carries filter, amount and adjustments with each photo', () => {
+  const s = storeWithItems(['a', 'b'])
+  s.getState().commit((d) => {
+    const [a, b] = d.items
+    if (a.kind === 'photo' && b.kind === 'photo') {
+      a.photoId = 'pa'
+      a.filter = 'film'
+      a.filterAmount = 50
+      a.adjust = { exposure: 30 }
+      b.photoId = 'pb'
+      b.cornerRadius = 40
+    }
+  })
+  s.getState().swapPhotos('a', 'b')
+  const [a, b] = s.getState().doc.items
+  expect(b).toMatchObject({ photoId: 'pa', filter: 'film', filterAmount: 50, adjust: { exposure: 30 }, cornerRadius: 40 })
+  expect(a).toMatchObject({ photoId: 'pb', filter: 'none' })
+  expect(a.kind === 'photo' && (a.adjust ?? a.filterAmount)).toBeFalsy()
+  s.getState().undo()
+  expect(s.getState().doc.items[0]).toMatchObject({ photoId: 'pa', filter: 'film' })
+})
+
 test('setPhoto resets crop', () => {
   const s = storeWith1Item()
   s.getState().commit((d) => {
