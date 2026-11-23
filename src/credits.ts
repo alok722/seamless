@@ -25,6 +25,8 @@ export const CREDITS: Credit[] = [
   { name: 'Permanent Marker', licence: 'Apache-2.0', url: 'https://fontsource.org/fonts/permanent-marker' },
   { name: 'Pacifico', licence: 'OFL-1.1', url: 'https://fontsource.org/fonts/pacifico' },
   { name: 'Space Mono, upright and italic', licence: 'OFL-1.1', url: 'https://fontsource.org/fonts/space-mono' },
+  { name: 'Background skies and textures', licence: 'CC0', url: 'https://polyhaven.com' },
+  { name: 'Themed sample photos for template ideas', licence: 'Unsplash License', url: 'https://picsum.photos' },
   { name: 'Sample photo 01 by Ben Moore', licence: 'Unsplash License', url: 'https://unsplash.com/photos/pJILiyPdrXI' },
   { name: 'Sample photo 02 by Zwaddi', licence: 'Unsplash License', url: 'https://unsplash.com/photos/YvYBOSiBJE8' },
   { name: 'Sample photo 03 by Christian Hebell', licence: 'Unsplash License', url: 'https://unsplash.com/photos/A6S-q3D67Ss' },

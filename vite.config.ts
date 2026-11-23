@@ -34,7 +34,7 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*'],
-        globIgnores: ['**/backgrounds/library/*.jpg'],
+        globIgnores: ['**/backgrounds/library/*.jpg', '**/samples/themes/**'],
         maximumFileSizeToCacheInBytes: 12 * 1024 * 1024,
         navigateFallback: '/index.html',
         runtimeCaching: [
@@ -42,6 +42,11 @@ export default defineConfig({
             urlPattern: ({ url }) => url.pathname.startsWith('/backgrounds/library/'),
             handler: 'CacheFirst',
             options: { cacheName: 'seamless-backgrounds', expiration: { maxEntries: 80 }, cacheableResponse: { statuses: [200] } },
+          },
+          {
+            urlPattern: ({ url }) => url.pathname.startsWith('/samples/themes/'),
+            handler: 'CacheFirst',
+            options: { cacheName: 'seamless-theme-samples', expiration: { maxEntries: 300 }, cacheableResponse: { statuses: [200] } },
           },
         ],
       },
