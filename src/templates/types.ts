@@ -41,9 +41,12 @@ export interface TemplateFamily {
 
 export interface TemplateOption {
   id: string
-  family: Style | 'mine' | 'designed'
+  family: Style | 'mine' | 'designed' | 'idea'
   theme?: string
   tags?: string[]
+  slides?: number
+  occasion?: string
+  samples?: string[]
   name: string
   layout: TemplateLayout
 }

@@ -463,3 +463,15 @@ test('moving items and reordering leave template decorations as template', () =>
   s.getState().bringTo(['p'], 'back')
   expect(s.getState().doc.items.find((i) => i.id === 'cap')!.origin).toBe('template')
 })
+
+test('a template with its own slide count resizes the project in the same undo step', async () => {
+  const { listTemplates } = await import('../templates/catalog')
+  const s = storeWithItems(['a'])
+  const before = s.getState().doc
+  const option = { ...listTemplates(2, 3, 'portrait')[0], slides: 3 }
+  s.getState().applyTemplate(option, ['p1', 'p2'])
+  expect(s.getState().doc.slides).toBe(3)
+  s.getState().undo()
+  expect(s.getState().doc.slides).toBe(before.slides)
+  expect(s.getState().doc.items).toEqual(before.items)
+})

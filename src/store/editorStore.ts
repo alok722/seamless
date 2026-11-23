@@ -217,7 +217,8 @@ export function createEditorStore(initial: ProjectDoc, options: EditorOptions = 
 
       applyTemplate: (option, photoIds) => {
         const doc = get().doc
-        replaceDoc({ ...applyTemplate(doc, option, photoIds), modifiedAt: Math.max(Date.now(), doc.modifiedAt + 1) })
+        const base = option.slides && option.slides !== doc.slides ? resizeProject(doc, { slides: option.slides }) : doc
+        replaceDoc({ ...applyTemplate(base, option, photoIds), modifiedAt: Math.max(Date.now(), doc.modifiedAt + 1) })
         set({ selectedIds: [], cropId: null })
       },
 

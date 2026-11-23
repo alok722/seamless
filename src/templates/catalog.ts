@@ -1,6 +1,7 @@
 import type { Format } from '../model/types'
 import type { UserTemplateRecord } from '../storage/db'
 import { DESIGNED, type DesignedTemplate } from './designed'
+import { IDEAS, type Idea } from './ideas'
 import { curves } from './families/curves'
 import { film } from './families/film'
 import { fullbleed } from './families/fullbleed'
@@ -79,6 +80,7 @@ export function familyName(key: TemplateOption['family'] | 'all'): string {
   if (key === 'all') return 'All'
   if (key === 'mine') return 'Mine'
   if (key === 'designed') return 'Designed'
+  if (key === 'idea') return 'Ideas'
   return FAMILIES.find((f) => f.id === key)!.name
 }
 
@@ -88,7 +90,19 @@ export function listDesigned(photoCount: number, slides: number, format: Format)
   return DESIGNED.filter((d) => d.slides === slides && Math.abs(photoCount - d.slots) <= 2).map((d) => designedOption(d, slides, format))
 }
 
-export function templateById(id: string, photoCount: number, slides: number, format: Format): TemplateOption | null {
+function ideaOption(d: Idea, slides: number, format: Format): TemplateOption {
+  return { id: `idea:${d.id}`, family: 'idea', name: d.name, tags: d.tags, occasion: d.occasion, samples: d.samples, layout: d.build(slides, format) }
+}
+
+export function ideaOptions(ideas: Idea[], format: Format): TemplateOption[] {
+  return ideas.map((d) => ({ ...ideaOption(d, d.slides, format), slides: d.slides }))
+}
+
+export function templateById(id: string, photoCount: number, slides: number, format: Format, ideas: Idea[] = IDEAS): TemplateOption | null {
+  if (id.startsWith('idea:')) {
+    const d = ideas.find((t) => `idea:${t.id}` === id)
+    return d ? ideaOption(d, slides, format) : null
+  }
   if (id.startsWith('designed:')) {
     const d = DESIGNED.find((t) => `designed:${t.id}` === id)
     return d ? designedOption(d, slides, format) : null
