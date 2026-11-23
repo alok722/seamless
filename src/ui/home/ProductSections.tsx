@@ -16,7 +16,7 @@ const SHOW_SLIDES = 3
 const SHOW_PHOTOS = 8
 const SHOW_TEMPLATE = 'panorama:1'
 
-function showcaseDoc(): ProjectDoc {
+async function showcaseDoc(): Promise<ProjectDoc> {
   const base = createProject({ slides: SHOW_SLIDES, format: 'portrait' })
   const options = listTemplates(SHOW_PHOTOS, SHOW_SLIDES, 'portrait')
   const option = options.find((o) => o.id === SHOW_TEMPLATE) ?? options[0]
@@ -27,6 +27,7 @@ function showcaseDoc(): ProjectDoc {
   )
   const headline = TEXT_PRESETS.find((p) => p.id === 'headline')!
   const label = newTextItem('Weekend dump', { ...headline.style, fontSize: 150 }, 1100, { x: 1080 - 550, y: 0 })
+  await ensureFonts({ ...doc, items: [label] })
   label.height = measureTextHeight(label)
   label.y = (1350 - label.height) / 2
   return { ...doc, items: [...doc.items, label] }
@@ -41,8 +42,7 @@ function Showcase() {
     void (async () => {
       try {
         const samples = await loadSamples()
-        const doc = showcaseDoc()
-        await ensureFonts(doc)
+        const doc = await showcaseDoc()
         if (!live || !holder.current) return
         const photos = new Map(Array.from({ length: SHOW_PHOTOS }, (_, i) => [`s${i}`, samples[(i + 4) % samples.length]]))
         const canvas = renderStrip(doc, assetsOf(photos), Math.round(420 * window.devicePixelRatio))

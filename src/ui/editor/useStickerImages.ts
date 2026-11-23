@@ -18,22 +18,18 @@ export function useStickerImages(store: EditorStore): Map<string, HTMLCanvasElem
   const started = useRef(new Set<string>())
 
   useEffect(() => {
-    let live = true
     for (const raw of refs) {
       const ref = JSON.parse(raw) as StickerRef
       const key = stickerKey(ref)
       if (started.current.has(key)) continue
       started.current.add(key)
       loadStickerImage(ref, EDITOR_STICKER_PX).then(
-        (img) => live && setImages((m) => new Map(m).set(key, img)),
+        (img) => setImages((m) => new Map(m).set(key, img)),
         () => {
           started.current.delete(key)
           useNotices.getState().push('Could not load a sticker')
         },
       )
-    }
-    return () => {
-      live = false
     }
   }, [refs])
 

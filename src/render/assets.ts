@@ -26,22 +26,22 @@ export function sizeOf(img: ImageSource): { width: number; height: number } {
   return img instanceof HTMLImageElement ? { width: img.naturalWidth, height: img.naturalHeight } : { width: img.width, height: img.height }
 }
 
-export function backgroundCanvas(doc: ProjectDoc, photos: Map<string, ImageSource>): HTMLCanvasElement | null {
+export function backgroundCanvas(doc: ProjectDoc, photos: Map<string, ImageSource>, maxEdge = Infinity): HTMLCanvasElement | null {
   const bg = doc.background
   if (bg.kind !== 'photo') return null
   const img = photos.get(bg.photoId)
   if (!img) return null
   const { width, height } = canvasSize(doc)
-  return blurredCover(img, width, height, bg.blur)
+  return blurredCover(img, width, height, bg.blur, maxEdge)
 }
 
 const MAX_EDGE = 1600
 
 const SOFT_BLUR = 20
 
-export function blurredCover(img: ImageSource, w: number, h: number, blur: number): HTMLCanvasElement {
+export function blurredCover(img: ImageSource, w: number, h: number, blur: number, maxEdge = Infinity): HTMLCanvasElement {
   const src = sizeOf(img)
-  const limit = blur >= SOFT_BLUR ? MAX_EDGE : Math.max(src.width, src.height)
+  const limit = Math.min(maxEdge, blur >= SOFT_BLUR ? MAX_EDGE : Math.max(src.width, src.height))
   const scale = Math.min(1, limit / Math.max(w, h))
   const canvas = document.createElement('canvas')
   canvas.width = Math.max(1, Math.round(w * scale))

@@ -119,6 +119,12 @@ test('heavily blurred photo background is capped at 1600 px', () => {
   expect([c.width, c.height]).toEqual([1600, 500])
 })
 
+test('backgroundCanvas can be built at thumbnail size', () => {
+  const doc: ProjectDoc = { ...createProject({ slides: 4 }), background: { kind: 'photo', photoId: 'r', blur: 60, dim: 0 } }
+  const c = backgroundCanvas(doc, new Map([['r', checkerboard(4000, 1250)]]), 512)!
+  expect([c.width, c.height]).toEqual([512, 160])
+})
+
 test('photo background dim darkens it', () => {
   const d: ProjectDoc = { ...createProject(), background: { kind: 'photo', photoId: 'r', blur: 0, dim: 0.5 } }
   const { c, ctx } = surface(1080, 1350)

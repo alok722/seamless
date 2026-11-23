@@ -3,6 +3,7 @@ import { Link, useLocation, useSearch } from 'wouter'
 import { importFiles, PHOTO_ACCEPT } from '../../import/importPhotos'
 import type { PhotoRecord, ProjectDoc } from '../../model/types'
 import { usedPhotoIds } from '../../model/project'
+import { canvasSize } from '../../model/formats'
 import { assetsOf, backgroundCanvas, stickerKey } from '../../render/assets'
 import { renderStrip } from '../../render/renderSlide'
 import { attachAutosave } from '../../storage/autosave'
@@ -34,11 +35,14 @@ import { useShortcuts } from './useShortcuts'
 import { createViewportStore } from './viewportStore'
 
 const PANELS: PanelKey[] = ['templates', 'photos', 'text', 'elements', 'background']
+const THUMB_HEIGHT = 160
 
 async function thumbnail(doc: ProjectDoc, images: Map<string, ImageBitmap>, stickers: Map<string, HTMLCanvasElement>): Promise<Blob | null> {
   try {
     await ensureFonts(doc)
-    const canvas = renderStrip(doc, assetsOf(images, backgroundCanvas(doc, images), stickers), 160)
+    const { width, height } = canvasSize(doc)
+    const edge = Math.ceil((THUMB_HEIGHT * Math.max(width, height)) / height)
+    const canvas = renderStrip(doc, assetsOf(images, backgroundCanvas(doc, images, edge), stickers), THUMB_HEIGHT)
     return await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.8))
   } catch {
     return null
