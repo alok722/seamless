@@ -6,10 +6,30 @@ export interface ThumbRecord {
   blob: Blob
 }
 
+export interface UserStickerRecord {
+  id: string
+  name: string
+  blob: Blob
+  width: number
+  height: number
+  createdAt: number
+  deleted?: boolean
+}
+
+export interface UserFontRecord {
+  id: string
+  family: string
+  fileName: string
+  blob: Blob
+  createdAt: number
+}
+
 class SeamlessDB extends Dexie {
   projects!: EntityTable<ProjectDoc, 'id'>
   photos!: EntityTable<PhotoRecord, 'id'>
   thumbs!: EntityTable<ThumbRecord, 'projectId'>
+  stickers!: EntityTable<UserStickerRecord, 'id'>
+  fonts!: EntityTable<UserFontRecord, 'id'>
 
   constructor() {
     super('seamless')
@@ -17,6 +37,10 @@ class SeamlessDB extends Dexie {
       projects: 'id, modifiedAt',
       photos: 'id, projectId',
       thumbs: 'projectId',
+    })
+    this.version(2).stores({
+      stickers: 'id, createdAt',
+      fonts: 'id, family',
     })
   }
 }

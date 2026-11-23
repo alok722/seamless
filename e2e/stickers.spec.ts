@@ -1,7 +1,7 @@
 import { unzipSync } from 'fflate'
 import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
-import { newProjectWith, resetDb, state } from './helpers'
+import { newProjectWith, resetDb, stagePixel, state } from './helpers'
 
 test.beforeEach(async ({ page }) => {
   await resetDb(page)
@@ -10,22 +10,6 @@ test.beforeEach(async ({ page }) => {
 type Sticker = { kind: 'sticker'; x: number; y: number; width: number; height: number; flipX: boolean; ref: { set: string } }
 const items = async (page: Page) => (await state(page)).doc.items as unknown as (Sticker | { kind: 'photo' | 'text' })[]
 const lastSticker = async (page: Page) => (await items(page)).filter((i): i is Sticker => i.kind === 'sticker').at(-1)
-
-async function stagePixel(page: Page, cx: number, cy: number) {
-  return page.evaluate(
-    ([x, y]) => {
-      const w = window as unknown as {
-        Konva: { stages: { toCanvas(o: { pixelRatio: number }): HTMLCanvasElement }[] }
-        __editorViewport: { x: number; y: number; scale: number }
-      }
-      const vp = w.__editorViewport
-      const c = w.Konva.stages[0].toCanvas({ pixelRatio: 1 })
-      const d = c.getContext('2d')!.getImageData(Math.round(vp.x + x * vp.scale), Math.round(vp.y + y * vp.scale), 1, 1).data
-      return [d[0], d[1], d[2]]
-    },
-    [cx, cy],
-  )
-}
 
 async function blank(page: Page) {
   await page.goto('/')

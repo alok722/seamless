@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { exportPng, pngPixels, resetDb, state } from './helpers'
+import { exportPng, pngPixels, resetDb, stagePixel, state } from './helpers'
 
 test.beforeEach(async ({ page }) => {
   await resetDb(page)
@@ -50,4 +50,52 @@ test('recoloured heart exports in its tint', async ({ page }) => {
   ])
   expect(inside.slice(0, 3).every((v, i) => Math.abs(v - [0, 160, 255][i]) <= 3)).toBe(true)
   expect(outside.slice(0, 3)).toEqual([255, 255, 255])
+})
+
+async function addMySticker(page: Page, file: string) {
+  await page.getByTestId('elements-tab-mine').click()
+  await page.getByTestId('my-sticker-input').setInputFiles(file)
+  await page.locator('[data-testid^="my-sticker-add-"]').last().click()
+  await expect.poll(async () => ((await lastItem(page))?.ref as { set: string } | undefined)?.set).toBe('user')
+  return lastItem(page)
+}
+
+const near = (a: number[], b: number[]) => b.every((v, i) => Math.abs(a[i] - v) <= 6)
+
+test('uploaded PNG sticker renders after a reload', async ({ page }) => {
+  await blank(page)
+  const s = await addMySticker(page, 'tests/fixtures/red.png')
+  const c = [s.x + s.width / 2, s.y + s.height / 2] as const
+  await expect.poll(async () => near(await stagePixel(page, ...c), [255, 0, 0])).toBe(true)
+  await page.reload()
+  await expect.poll(async () => near(await stagePixel(page, ...c).catch(() => []), [255, 0, 0])).toBe(true)
+})
+
+test('a deleted sticker still exports in the project that uses it', async ({ page }) => {
+  await blank(page)
+  const s = await addMySticker(page, 'tests/fixtures/red.png')
+  await page.locator('[data-testid^="my-sticker-delete-"]').click()
+  await expect(page.locator('[data-testid^="my-sticker-add-"]')).toHaveCount(0)
+  await page.reload()
+  const [px] = await pngPixels(page, (await exportPng(page))[slideFile(s.x)], [[slideX(s.x) + s.width / 2, s.y + s.height / 2]])
+  expect(near(px, [255, 0, 0])).toBe(true)
+})
+
+test('an SVG upload never runs its scripts or loads external references', async ({ page }) => {
+  const dialogs: string[] = []
+  const probes: string[] = []
+  page.on('dialog', (d) => {
+    dialogs.push(d.message())
+    void d.dismiss()
+  })
+  page.on('request', (r) => {
+    if (r.url().includes('__probe')) probes.push(r.url())
+  })
+  await blank(page)
+  const s = await addMySticker(page, 'tests/fixtures/evil.svg')
+  const c = [s.x + s.width / 2, s.y + s.height / 2] as const
+  await expect.poll(async () => near(await stagePixel(page, ...c), [0, 160, 0])).toBe(true)
+  expect(await page.evaluate(() => (window as unknown as { __pwned?: string }).__pwned)).toBeUndefined()
+  expect(dialogs).toEqual([])
+  expect(probes).toEqual([])
 })

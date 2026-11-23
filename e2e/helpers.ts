@@ -85,6 +85,22 @@ export async function dragItem(page: Page, index: number, d: { dx: number; dy: n
   await page.mouse.up()
 }
 
+export async function stagePixel(page: Page, cx: number, cy: number) {
+  return page.evaluate(
+    ([x, y]) => {
+      const w = window as unknown as {
+        Konva: { stages: { toCanvas(o: { pixelRatio: number }): HTMLCanvasElement }[] }
+        __editorViewport: { x: number; y: number; scale: number }
+      }
+      const vp = w.__editorViewport
+      const c = w.Konva.stages[0].toCanvas({ pixelRatio: 1 })
+      const d = c.getContext('2d')!.getImageData(Math.round(vp.x + x * vp.scale), Math.round(vp.y + y * vp.scale), 1, 1).data
+      return [d[0], d[1], d[2]]
+    },
+    [cx, cy],
+  )
+}
+
 export async function exportPng(page: Page): Promise<Record<string, Uint8Array>> {
   await page.getByTestId('export-open').click()
   await page.getByTestId('export-format').selectOption('png')

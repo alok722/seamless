@@ -1,10 +1,16 @@
-import { Search } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { ImagePlus, Search, X } from 'lucide-react'
+import { useMemo, useRef, useState } from 'react'
 import type { ShapeItem, StickerItem, StickerRef } from '../../model/types'
 import { drawShape } from '../../render/draw'
+import { deleteSticker, listStickers } from '../../storage/assetsRepo'
+import type { UserStickerRecord } from '../../storage/db'
+import { BlobImage } from '../BlobImage'
 import { MiniCanvas } from '../MiniCanvas'
+import { notifyFailures } from '../notices'
 import { BUILTIN_STICKERS, STICKER_PACKS } from '../../stickers/builtin'
 import { EMOJI, EMOJI_CATEGORIES, searchEmoji } from '../../stickers/emoji'
+import { importStickerFile, STICKER_ACCEPT } from '../../stickers/userStickers'
 import { useEditorContext } from './editorContext'
 import { freeSpot, slideCenterNearView } from './placement'
 
@@ -35,24 +41,75 @@ const previewShape = (s: ShapeDef) => (ctx: CanvasRenderingContext2D, w: number,
 const PREVIEWS = SHAPES.map(previewShape)
 const BASIC_PREVIEWS = BASIC_SHAPES.map(previewShape)
 
+function MyStickers({ onAdd }: { onAdd(s: UserStickerRecord): void }) {
+  const stickers = useLiveQuery(listStickers)
+  const input = useRef<HTMLInputElement>(null)
+  const upload = async (files: File[]) => {
+    const failed: { name: string; reason: string }[] = []
+    for (const f of files)
+      try {
+        await importStickerFile(f)
+      } catch (err) {
+        failed.push({ name: f.name, reason: (err as Error).message })
+      }
+    notifyFailures(failed)
+  }
+  return (
+    <>
+      <input
+        ref={input}
+        type="file"
+        hidden
+        multiple
+        accept={STICKER_ACCEPT}
+        data-testid="my-sticker-input"
+        onChange={(e) => {
+          const files = [...(e.target.files ?? [])]
+          e.target.value = ''
+          void upload(files)
+        }}
+      />
+      <button className="btn btn--block" data-testid="my-sticker-upload" onClick={() => input.current?.click()}>
+        <ImagePlus size={15} strokeWidth={1.75} /> Upload stickers
+      </button>
+      <p className="panel__hint">PNG, SVG or WebP, up to 5 MB each. They stay on this device.</p>
+      {stickers && stickers.length === 0 && <p className="panel__hint">No stickers yet.</p>}
+      <div className="sticker-grid">
+        {stickers?.map((s) => (
+          <div key={s.id} className="my-sticker">
+            <button className="sticker-cell" data-testid={`my-sticker-add-${s.id}`} title={s.name} aria-label={`Add ${s.name}`} onClick={() => onAdd(s)}>
+              <BlobImage blob={s.blob} draggable={false} />
+            </button>
+            <button className="my-sticker__delete" data-testid={`my-sticker-delete-${s.id}`} aria-label={`Remove ${s.name}`} title="Remove" onClick={() => void deleteSticker(s.id)}>
+              <X size={12} strokeWidth={2} />
+            </button>
+          </div>
+        ))}
+      </div>
+    </>
+  )
+}
+
 export function ElementsPanel() {
   const { store, viewport } = useEditorContext()
-  const [tab, setTab] = useState<'stickers' | 'emoji'>('stickers')
+  const [tab, setTab] = useState<'stickers' | 'emoji' | 'mine'>('stickers')
   const [query, setQuery] = useState('')
   const [pack, setPack] = useState('all')
   const [category, setCategory] = useState(EMOJI_CATEGORIES[0])
   const shown = useMemo(() => (query.trim() ? searchEmoji(query) : EMOJI.filter((e) => e.c === category)), [query, category])
 
-  const add = (ref: StickerRef) => {
+  const add = (ref: StickerRef, w = 1, h = 1) => {
+    const width = (STICKER_SIZE * w) / Math.max(w, h)
+    const height = (STICKER_SIZE * h) / Math.max(w, h)
     const c = slideCenterNearView(store, viewport)
-    const at = freeSpot(store, c.x - STICKER_SIZE / 2, c.y - STICKER_SIZE / 2)
+    const at = freeSpot(store, c.x - width / 2, c.y - height / 2)
     const item: StickerItem = {
       id: crypto.randomUUID(),
       kind: 'sticker',
       x: at.x,
       y: at.y,
-      width: STICKER_SIZE,
-      height: STICKER_SIZE,
+      width,
+      height,
       rotation: 0,
       opacity: 1,
       origin: 'user',
@@ -95,6 +152,9 @@ export function ElementsPanel() {
         <button role="radio" className="segmented__item" aria-checked={tab === 'emoji'} data-testid="elements-tab-emoji" onClick={() => setTab('emoji')}>
           Emoji
         </button>
+        <button role="radio" className="segmented__item" aria-checked={tab === 'mine'} data-testid="elements-tab-mine" onClick={() => setTab('mine')}>
+          Mine
+        </button>
       </div>
       {tab === 'stickers' ? (
         <>
@@ -130,6 +190,8 @@ export function ElementsPanel() {
           ))}
         </div>
         </>
+      ) : tab === 'mine' ? (
+        <MyStickers onAdd={(s) => add({ set: 'user', id: s.id }, s.width, s.height)} />
       ) : (
         <>
           <label className="panel-search">

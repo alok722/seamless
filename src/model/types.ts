@@ -78,7 +78,7 @@ export interface TextItem extends BaseItem {
   style: TextStyle
 }
 
-export type StickerRef = { set: 'emoji'; code: string } | { set: 'builtin'; id: string }
+export type StickerRef = { set: 'emoji'; code: string } | { set: 'builtin'; id: string } | { set: 'user'; id: string }
 
 export interface StickerItem extends BaseItem {
   kind: 'sticker'

@@ -19,7 +19,7 @@ export function assetsOf(
 }
 
 export function stickerKey(ref: StickerRef): string {
-  return ref.set === 'emoji' ? `emoji:${ref.code}` : `builtin:${ref.id}`
+  return ref.set === 'emoji' ? `emoji:${ref.code}` : `${ref.set}:${ref.id}`
 }
 
 export function sizeOf(img: ImageSource): { width: number; height: number } {

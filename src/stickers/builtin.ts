@@ -1,4 +1,5 @@
 import type { StickerRef } from '../model/types'
+import { loadUserSticker } from './userStickers'
 
 const files = import.meta.glob('./builtin/*.svg', { eager: true, query: '?url', import: 'default' }) as Record<string, string>
 
@@ -31,7 +32,7 @@ export function canRecolor(ref: StickerRef): boolean {
   return ref.set === 'builtin' && !!BUILTIN_STICKERS.find((s) => s.id === ref.id)?.recolor
 }
 
-export function stickerUrl(ref: StickerRef): string {
+export function stickerUrl(ref: Exclude<StickerRef, { set: 'user' }>): string {
   if (ref.set === 'emoji') return `/emoji/${ref.code}.svg`
   const found = BUILTIN_STICKERS.find((s) => s.id === ref.id)
   if (!found) throw new Error(`Unknown sticker ${ref.id}`)
@@ -39,6 +40,7 @@ export function stickerUrl(ref: StickerRef): string {
 }
 
 export async function loadStickerImage(ref: StickerRef, px: number): Promise<HTMLCanvasElement> {
+  if (ref.set === 'user') return loadUserSticker(ref.id, px)
   const res = await fetch(stickerUrl(ref))
   if (!res.ok) throw new Error(`Sticker ${res.status}`)
   const doc = new DOMParser().parseFromString(await res.text(), 'image/svg+xml')
