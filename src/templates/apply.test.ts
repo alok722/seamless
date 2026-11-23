@@ -104,6 +104,11 @@ describe('photoOrder', () => {
     const d = doc([item({ photoId: 'c', x: 500 }), item({ photoId: 'a', x: 0 }), item({ photoId: 'hidden', x: 900 })])
     expect(photoOrder(d, ['a', 'b', 'c', 'd'])).toEqual(['a', 'c', 'b', 'd'])
   })
+
+  it('ignores hidden frames', () => {
+    const d = doc([item({ photoId: 'c', x: 0, hidden: true }), item({ photoId: 'a', x: 500 })])
+    expect(photoOrder(d, ['a', 'b', 'c'])).toEqual(['a', 'b', 'c'])
+  })
 })
 
 describe('re-applying a template', () => {

@@ -120,6 +120,10 @@ export function drawPhoto(ctx: Ctx, item: PhotoItem, img: ImageSource | undefine
       ctx.save()
       ctx.clip(inner)
       if (item.filter === 'bw') ctx.filter = 'grayscale(1)'
+      if (item.flipX) {
+        ctx.translate(iw, 0)
+        ctx.scale(-1, 1)
+      }
       ctx.drawImage(img, sx, sy, sw, sh, 0, 0, iw, ih)
       ctx.restore()
     }

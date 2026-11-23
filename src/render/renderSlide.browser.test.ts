@@ -77,6 +77,19 @@ test('parked item is not rendered', () => {
   expect(rgb(renderSlide(d, imgs({ r: red }), 1), 1079, 250)).toEqual([255, 255, 255])
 })
 
+test('hidden item is not rendered in slides or strip', () => {
+  const d = doc2Slides([photo('r', { x: 0, y: 0, width: 500, height: 500, hidden: true })])
+  expect(rgb(renderSlide(d, imgs({ r: red }), 0), 250, 250)).toEqual([255, 255, 255])
+  expect(rgb(renderStrip(d, imgs({ r: red }), 1350), 250, 250)).toEqual([255, 255, 255])
+})
+
+test('flipX mirrors the photo', () => {
+  const d = doc2Slides([photo('g', { x: 0, y: 0, width: 400, height: 100, flipX: true })])
+  const c = renderSlide(d, imgs({ g: grad }), 0)
+  expect(rgb(c, 10, 50)[0]).toBeGreaterThan(200)
+  expect(rgb(c, 390, 50)[0]).toBeLessThan(50)
+})
+
 test('rotation 90 about center', () => {
   const d = doc2Slides([photo('r', { x: 0, y: 0, width: 400, height: 100, rotation: 90 })])
   const c = renderSlide(d, imgs({ r: red }), 0)

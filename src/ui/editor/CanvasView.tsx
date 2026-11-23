@@ -256,7 +256,7 @@ export function CanvasView() {
           <BackgroundNode doc={doc} width={width} height={height} background={bgCanvas} />
           <Rect name="canvas-bg" x={0} y={0} width={width} height={height} fill="transparent" />
           {doc.items.map((it) =>
-            it.kind === 'photo' ? (
+            it.hidden ? null : it.kind === 'photo' ? (
               <PhotoNode
                 key={it.id}
                 item={it}
