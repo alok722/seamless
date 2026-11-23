@@ -258,11 +258,31 @@ function StickerProps({ item }: { item: StickerItem }) {
   )
 }
 
+const SHAPE_LABELS: Record<ShapeItem['shape'], string> = {
+  'torn-strip': 'Torn paper',
+  paper: 'Paper card',
+  tape: 'Tape',
+  rect: 'Rectangle',
+  ellipse: 'Circle',
+  line: 'Line',
+  arrow: 'Arrow',
+}
+
+const SHAPE_FILL = '#e4ddd0'
+const SHAPE_STROKE = { color: '#1c1c1c', width: 8 }
+
+function withShape(d: ProjectDoc, id: string, f: (it: ShapeItem) => void) {
+  const it = d.items.find((i) => i.id === id)
+  if (it?.kind === 'shape') f(it)
+}
+
 function ShapeProps({ item }: { item: ShapeItem }) {
   const { store } = useEditorContext()
   const s = store.getState()
   const patch = (p: Partial<ShapeItem>) => s.updateItems([item.id], p)
-  const label = item.shape === 'torn-strip' ? 'Torn paper' : item.shape === 'paper' ? 'Paper card' : 'Tape'
+  const label = SHAPE_LABELS[item.shape]
+  const linear = item.shape === 'line' || item.shape === 'arrow'
+  const outlined = linear || item.shape === 'rect' || item.shape === 'ellipse'
   return (
     <>
       <h2>{label}</h2>
@@ -273,16 +293,50 @@ function ShapeProps({ item }: { item: ShapeItem }) {
         <NumField label="H" testId="prop-h" value={item.height} onCommit={(height) => patch({ height: Math.max(10, height) })} />
         <NumField label="Rotate" testId="prop-rotation" value={item.rotation} onCommit={(rotation) => patch({ rotation })} />
       </div>
-      <ColorField
-        label="Colour"
-        testId="prop-shape-fill"
-        value={item.fill}
-        mutate={(d, c) => {
-          const it = d.items.find((i) => i.id === item.id)
-          if (it?.kind === 'shape') it.fill = c
-        }}
-      />
-      {item.shape !== 'tape' && (
+      {outlined && !linear && (
+        <label className="toggle">
+          <input type="checkbox" data-testid="prop-shape-has-fill" checked={item.fill !== 'none'} onChange={(e) => patch({ fill: e.target.checked ? SHAPE_FILL : 'none' })} />
+          Fill
+        </label>
+      )}
+      {!linear && item.fill !== 'none' && (
+        <ColorField label={outlined ? 'Fill colour' : 'Colour'} testId="prop-shape-fill" value={item.fill} mutate={(d, c) => withShape(d, item.id, (it) => (it.fill = c))} />
+      )}
+      {outlined && !linear && (
+        <label className="toggle">
+          <input type="checkbox" data-testid="prop-shape-has-stroke" checked={!!item.stroke} onChange={(e) => patch({ stroke: e.target.checked ? SHAPE_STROKE : undefined })} />
+          Stroke
+        </label>
+      )}
+      {outlined && item.stroke && (
+        <>
+          <ColorField
+            label={linear ? 'Colour' : 'Stroke colour'}
+            testId="prop-shape-stroke-color"
+            value={item.stroke.color}
+            mutate={(d, c) => withShape(d, item.id, (it) => it.stroke && (it.stroke.color = c))}
+          />
+          <SliderField
+            label={linear ? 'Thickness' : 'Stroke width'}
+            testId="prop-shape-stroke-width"
+            min={1}
+            max={60}
+            value={item.stroke.width}
+            mutate={(d, v) => withShape(d, item.id, (it) => it.stroke && (it.stroke.width = v))}
+          />
+        </>
+      )}
+      {item.shape === 'rect' && (
+        <SliderField
+          label="Corner radius"
+          testId="prop-shape-radius"
+          min={0}
+          max={300}
+          value={item.cornerRadius ?? 0}
+          mutate={(d, v) => withShape(d, item.id, (it) => (it.cornerRadius = v))}
+        />
+      )}
+      {(item.shape === 'torn-strip' || item.shape === 'paper') && (
         <button className="btn btn--block" data-testid="prop-shape-shuffle" onClick={() => patch({ seed: (item.seed * 7919 + 104729) % 1000003 })}>
           <Shuffle size={15} strokeWidth={1.75} /> New edge
         </button>

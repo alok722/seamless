@@ -10,19 +10,30 @@ import { freeSpot, slideCenterNearView } from './placement'
 
 const STICKER_SIZE = 240
 
-const SHAPES: { shape: ShapeItem['shape']; label: string; fill: string; width: number; height: number }[] = [
+type ShapeDef = { shape: ShapeItem['shape']; label: string; fill: string; width: number; height: number; stroke?: ShapeItem['stroke'] }
+
+const SHAPES: ShapeDef[] = [
   { shape: 'torn-strip', label: 'Torn paper strip', fill: '#f4efe6', width: 900, height: 120 },
   { shape: 'paper', label: 'Paper card', fill: '#f6f1e7', width: 600, height: 700 },
   { shape: 'tape', label: 'Tape', fill: 'rgba(232,217,181,0.85)', width: 220, height: 64 },
 ]
 
-const previewShape = (s: (typeof SHAPES)[number]) => (ctx: CanvasRenderingContext2D, w: number, h: number) => {
+const BASIC_SHAPES: ShapeDef[] = [
+  { shape: 'rect', label: 'Rectangle', fill: '#e4ddd0', width: 400, height: 300 },
+  { shape: 'ellipse', label: 'Circle', fill: '#e4ddd0', width: 320, height: 320 },
+  { shape: 'line', label: 'Line', fill: 'none', width: 500, height: 40, stroke: { color: '#1c1c1c', width: 8 } },
+  { shape: 'arrow', label: 'Arrow', fill: 'none', width: 500, height: 80, stroke: { color: '#1c1c1c', width: 8 } },
+]
+
+const previewShape = (s: ShapeDef) => (ctx: CanvasRenderingContext2D, w: number, h: number) => {
   const k = Math.min((w - 8) / s.width, (h - 8) / s.height)
   ctx.translate((w - s.width * k) / 2, (h - s.height * k) / 2)
   ctx.scale(k, k)
-  drawShape(ctx, { id: s.shape, kind: 'shape', shape: s.shape, fill: s.fill, seed: 3, x: 0, y: 0, width: s.width, height: s.height, rotation: 0, opacity: 1, origin: 'user' })
+  const stroke = s.stroke && { ...s.stroke, width: Math.max(s.stroke.width, 3 / k) }
+  drawShape(ctx, { id: s.shape, kind: 'shape', shape: s.shape, fill: s.fill, seed: 3, x: 0, y: 0, width: s.width, height: s.height, rotation: 0, opacity: 1, origin: 'user', stroke })
 }
 const PREVIEWS = SHAPES.map(previewShape)
+const BASIC_PREVIEWS = BASIC_SHAPES.map(previewShape)
 
 export function ElementsPanel() {
   const { store, viewport } = useEditorContext()
@@ -51,7 +62,7 @@ export function ElementsPanel() {
     store.getState().select([item.id])
   }
 
-  const addShape = (s: (typeof SHAPES)[number]) => {
+  const addShape = (s: ShapeDef) => {
     const c = slideCenterNearView(store, viewport)
     const at = freeSpot(store, c.x - s.width / 2, c.y - s.height / 2)
     const item: ShapeItem = {
@@ -67,6 +78,7 @@ export function ElementsPanel() {
       rotation: 0,
       opacity: 1,
       origin: 'user',
+      ...(s.stroke && { stroke: s.stroke }),
     }
     store.getState().addItems([item])
     store.getState().select([item.id])
@@ -85,6 +97,14 @@ export function ElementsPanel() {
       </div>
       {tab === 'stickers' ? (
         <>
+        <h3>Shapes</h3>
+        <div className="shape-row">
+          {BASIC_SHAPES.map((s, i) => (
+            <button key={s.shape} className="sticker-cell" data-testid={`shape-${s.shape}`} title={s.label} aria-label={s.label} onClick={() => addShape(s)}>
+              <MiniCanvas width={56} height={56} draw={BASIC_PREVIEWS[i]} />
+            </button>
+          ))}
+        </div>
         <h3>Paper and tape</h3>
         <div className="shape-row">
           {SHAPES.map((s, i) => (

@@ -51,9 +51,11 @@ export interface PhotoItem extends BaseItem {
 
 export interface ShapeItem extends BaseItem {
   kind: 'shape'
-  shape: 'torn-strip' | 'paper' | 'tape'
+  shape: 'torn-strip' | 'paper' | 'tape' | 'rect' | 'ellipse' | 'line' | 'arrow'
   fill: string
   seed: number
+  stroke?: { color: string; width: number }
+  cornerRadius?: number
 }
 
 export interface TextStyle {
