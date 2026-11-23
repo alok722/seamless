@@ -1,7 +1,12 @@
-import { AlignCenter, AlignLeft, AlignRight, Bold, CaseUpper } from 'lucide-react'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { AlignCenter, AlignLeft, AlignRight, Bold, CaseUpper, Italic, Upload } from 'lucide-react'
+import { useRef } from 'react'
 import type { ProjectDoc, TextItem, TextStyle } from '../../model/types'
-import { FONTS, fontHasBold } from '../../text/fonts'
+import { listFonts } from '../../storage/assetsRepo'
+import { FONTS, fontHasBold, fontHasItalic } from '../../text/fonts'
 import { MAX_FONT_SIZE, MIN_FONT_SIZE } from '../../text/style'
+import { addUserFont, FONT_ACCEPT } from '../../text/userFonts'
+import { notifyFailures } from '../notices'
 import { useEditorContext } from './editorContext'
 import { ColorField } from './fields/ColorField'
 import { SliderField } from './fields/SliderField'
@@ -23,10 +28,20 @@ export function TextProps({ item }: { item: TextItem }) {
   const { style } = item
   const set = (patch: Partial<TextStyle>) => store.getState().updateText(item.id, { style: patch })
   const hasBold = fontHasBold(style.fontFamily)
+  const userFonts = useLiveQuery(listFonts)
+  const fontInput = useRef<HTMLInputElement>(null)
 
   const setFont = async (fontFamily: string) => {
     const fontWeight = fontHasBold(fontFamily) ? style.fontWeight : 400
-    if (await loadLatestFont({ fontFamily, fontWeight })) set({ fontFamily, fontWeight })
+    if (await loadLatestFont({ fontFamily, fontWeight, italic: style.italic })) set({ fontFamily, fontWeight })
+  }
+
+  const upload = async (file: File) => {
+    try {
+      await setFont((await addUserFont(file)).family)
+    } catch (err) {
+      notifyFailures([{ name: file.name, reason: (err as Error).message }])
+    }
   }
 
   return (
@@ -36,13 +51,39 @@ export function TextProps({ item }: { item: TextItem }) {
       <label className="field field--stack">
         <span>Font</span>
         <select className="select select--full" data-testid="prop-font" value={style.fontFamily} onChange={(e) => void setFont(e.target.value)}>
-          {FONTS.map((f) => (
-            <option key={f.family} value={f.family} style={{ fontFamily: `"${f.family}"` }}>
-              {f.family}
-            </option>
-          ))}
+          <optgroup label="Built-in">
+            {FONTS.map((f) => (
+              <option key={f.family} value={f.family} style={{ fontFamily: `"${f.family}"` }}>
+                {f.family}
+              </option>
+            ))}
+          </optgroup>
+          {!!userFonts?.length && (
+            <optgroup label="My fonts">
+              {userFonts.map((f) => (
+                <option key={f.id} value={f.family} style={{ fontFamily: `"${f.family}"` }}>
+                  {f.family}
+                </option>
+              ))}
+            </optgroup>
+          )}
         </select>
       </label>
+      <input
+        ref={fontInput}
+        type="file"
+        hidden
+        accept={FONT_ACCEPT}
+        data-testid="font-upload-input"
+        onChange={(e) => {
+          const file = e.target.files?.[0]
+          e.target.value = ''
+          if (file) void upload(file)
+        }}
+      />
+      <button className="btn btn--block" data-testid="font-upload" onClick={() => fontInput.current?.click()} title="TTF, OTF, WOFF or WOFF2, up to 10 MB">
+        <Upload size={15} strokeWidth={1.75} /> Upload font
+      </button>
       <SliderField
         label="Size"
         testId="prop-font-size"
@@ -66,6 +107,20 @@ export function TextProps({ item }: { item: TextItem }) {
           }}
         >
           <Bold size={15} strokeWidth={2} />
+        </button>
+        <button
+          className="btn btn--icon"
+          data-testid="prop-italic"
+          aria-label="Italic"
+          aria-pressed={!!style.italic}
+          title={fontHasItalic(style.fontFamily) ? 'Italic' : 'Italic (slanted, this font has no italic)'}
+          onClick={async () => {
+            const italic = !style.italic
+            await loadFont({ fontFamily: style.fontFamily, fontWeight: style.fontWeight, italic })
+            set({ italic })
+          }}
+        >
+          <Italic size={15} strokeWidth={2} />
         </button>
         <button className="btn btn--icon" data-testid="prop-uppercase" aria-label="Uppercase" aria-pressed={style.uppercase} onClick={() => set({ uppercase: !style.uppercase })}>
           <CaseUpper size={16} strokeWidth={1.75} />

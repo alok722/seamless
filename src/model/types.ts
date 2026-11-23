@@ -62,6 +62,7 @@ export interface TextStyle {
   fontFamily: string
   fontSize: number
   fontWeight: 400 | 700
+  italic?: boolean
   color: string
   align: 'left' | 'center' | 'right'
   letterSpacing: number

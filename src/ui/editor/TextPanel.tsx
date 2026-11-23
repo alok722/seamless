@@ -32,7 +32,7 @@ export function TextPanel() {
   const setFont = async (family: string) => {
     if (!selected) return
     const fontWeight = fontHasBold(family) ? selected.style.fontWeight : 400
-    if (!(await loadLatestFont({ fontFamily: family, fontWeight }))) return
+    if (!(await loadLatestFont({ fontFamily: family, fontWeight, italic: selected.style.italic }))) return
     store.getState().updateText(selected.id, { style: { fontFamily: family, fontWeight } })
   }
 

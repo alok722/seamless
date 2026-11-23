@@ -77,7 +77,7 @@ export function TextEditOverlay({ item, view, onDone }: { item: TextItem; view: 
         transform: `rotate(${item.rotation}deg)`,
         transformOrigin: 'center',
         padding: pad,
-        font: `${style.fontWeight} ${style.fontSize * k}px/${style.lineHeight} "${style.fontFamily}"`,
+        font: `${style.italic ? 'italic ' : ''}${style.fontWeight} ${style.fontSize * k}px/${style.lineHeight} "${style.fontFamily}"`,
         letterSpacing: `${style.letterSpacing * k}px`,
         textAlign: style.align,
         textTransform: style.uppercase ? 'uppercase' : 'none',

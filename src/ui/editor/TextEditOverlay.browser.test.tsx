@@ -13,9 +13,9 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 let cleanup = () => {}
 afterEach(() => cleanup())
 
-function mount(text: string) {
+function mount(text: string, style: Partial<TextItem['style']> = {}) {
   const store = createEditorStore(createProject(), { measureText: (it) => it.text.length })
-  store.getState().addText(textItem({ id: 't', text }))
+  store.getState().addText(textItem({ id: 't', text, style }))
   const host = document.createElement('div')
   document.body.append(host)
   const root = createRoot(host)
@@ -47,6 +47,12 @@ test('typing applies the draft to the doc before commit and re-measures', () => 
   type('abcdef')
   expect(textOf(store)).toBe('abcdef')
   expect(store.getState().doc.items[0].height).toBe(6)
+})
+
+test('the overlay uses the italic face of italic text', () => {
+  expect(getComputedStyle(mount('ab').el).fontStyle).toBe('normal')
+  cleanup()
+  expect(getComputedStyle(mount('ab', { italic: true }).el).fontStyle).toBe('italic')
 })
 
 test('the whole edit is one undo step', () => {

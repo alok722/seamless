@@ -9,21 +9,23 @@ The built-in sticker packs (`src/stickers/builtin/*.svg`) are original drawings 
 | Lucide icons (`lucide-react`) | ISC | https://lucide.dev |
 | Twemoji graphics (`@twemoji/svg`) | CC-BY 4.0 (graphics), MIT (code) | https://github.com/jdecked/twemoji |
 | Emoji names and categories (`emoji-datasource`) | MIT | https://github.com/iamcal/emoji-data |
-| Inter (`@fontsource/inter`) | OFL-1.1 | https://fontsource.org/fonts/inter |
-| Poppins (`@fontsource/poppins`) | OFL-1.1 | https://fontsource.org/fonts/poppins |
-| Montserrat (`@fontsource/montserrat`) | OFL-1.1 | https://fontsource.org/fonts/montserrat |
+| Inter, upright and italic (`@fontsource/inter`) | OFL-1.1 | https://fontsource.org/fonts/inter |
+| Poppins, upright and italic (`@fontsource/poppins`) | OFL-1.1 | https://fontsource.org/fonts/poppins |
+| Montserrat, upright and italic (`@fontsource/montserrat`) | OFL-1.1 | https://fontsource.org/fonts/montserrat |
 | Oswald (`@fontsource/oswald`) | OFL-1.1 | https://fontsource.org/fonts/oswald |
 | Bebas Neue (`@fontsource/bebas-neue`) | OFL-1.1 | https://fontsource.org/fonts/bebas-neue |
 | Anton (`@fontsource/anton`) | OFL-1.1 | https://fontsource.org/fonts/anton |
-| Playfair Display (`@fontsource/playfair-display`) | OFL-1.1 | https://fontsource.org/fonts/playfair-display |
-| DM Serif Display (`@fontsource/dm-serif-display`) | OFL-1.1 | https://fontsource.org/fonts/dm-serif-display |
-| Lora (`@fontsource/lora`) | OFL-1.1 | https://fontsource.org/fonts/lora |
+| Playfair Display, upright and italic (`@fontsource/playfair-display`) | OFL-1.1 | https://fontsource.org/fonts/playfair-display |
+| DM Serif Display, upright and italic (`@fontsource/dm-serif-display`) | OFL-1.1 | https://fontsource.org/fonts/dm-serif-display |
+| Lora, upright and italic (`@fontsource/lora`) | OFL-1.1 | https://fontsource.org/fonts/lora |
 | Abril Fatface (`@fontsource/abril-fatface`) | OFL-1.1 | https://fontsource.org/fonts/abril-fatface |
 | Caveat (`@fontsource/caveat`) | OFL-1.1 | https://fontsource.org/fonts/caveat |
 | Dancing Script (`@fontsource/dancing-script`) | OFL-1.1 | https://fontsource.org/fonts/dancing-script |
 | Permanent Marker (`@fontsource/permanent-marker`) | Apache-2.0 | https://fontsource.org/fonts/permanent-marker |
 | Pacifico (`@fontsource/pacifico`) | OFL-1.1 | https://fontsource.org/fonts/pacifico |
-| Space Mono (`@fontsource/space-mono`) | OFL-1.1 | https://fontsource.org/fonts/space-mono |
+| Space Mono, upright and italic (`@fontsource/space-mono`) | OFL-1.1 | https://fontsource.org/fonts/space-mono |
+
+The test fixture `tests/fixtures/Pacifico Upload.woff2` is an unmodified copy of the Pacifico latin 400 file from `@fontsource/pacifico` (OFL-1.1), renamed to exercise font uploads.
 
 ## Sample photos
 
