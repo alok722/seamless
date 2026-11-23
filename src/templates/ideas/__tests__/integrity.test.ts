@@ -51,6 +51,14 @@ describe.each(IDEAS.map((d) => [`${d.occasion}/${d.id}`, d] as const))('%s', (_,
     expect(off).toEqual([])
   })
 
+  test('gives photos at least 45% of the canvas', () => {
+    const G = 8
+    const cols = Math.ceil(W / G), rows = Math.ceil(H / G)
+    const grid = new Uint8Array(cols * rows)
+    for (const s of layout.slots) for (let x = Math.max(0, Math.floor(s.x / G)); x < Math.min(cols, Math.ceil((s.x + s.width) / G)); x++) for (let y = Math.max(0, Math.floor(s.y / G)); y < Math.min(rows, Math.ceil((s.y + s.height) / G)); y++) grid[y * cols + x] = 1
+    expect(grid.reduce((a, v) => a + v, 0) / grid.length).toBeGreaterThanOrEqual(0.45)
+  })
+
   test('bridges every cut between slides', () => {
     const spans = [...layout.slots, ...items].map((r) => [r.x, r.x + r.width])
     const open = Array.from({ length: d.slides - 1 }, (_, i) => (i + 1) * SLIDE_WIDTH).filter((cut) => !spans.some(([a, b]) => a < cut - 20 && b > cut + 20))

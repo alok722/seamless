@@ -17,8 +17,13 @@ const rows = (await p.evaluate(async () => {
     const cover = grid.reduce((a, v) => a + v, 0) / grid.length
     const areas = L.slots.map((s) => (s.width * s.height) / (1080 * H))
     const items = [...(L.underlay ?? []), ...L.decorations]
-    const count = (k) => items.filter((i) => i.kind === k && !(k === 'text' && i.text.trim().length === 1)).length
-    return [d.occasion, d.id, d.slides, d.slots, +(cover * 100).toFixed(1), +(Math.max(...areas) * 100).toFixed(1), +(Math.min(...areas) * 100).toFixed(1), count('text'), count('sticker')]
+    const count = (k) => items.filter((i) => i.kind === k).length
+    const texts = items.filter((i) => i.kind === 'text' && i.text.trim().length > 1)
+    const key = (i) => `${i.style.fontFamily}|${i.style.fontSize}`
+    const short = (i) => !i.text.includes('\n') && i.text.trim().length <= 12
+    const runs = new Set(texts.filter((i) => short(i) && texts.filter((j) => short(j) && key(j) === key(i)).length >= 2).map(key))
+    const textCount = texts.filter((i) => !(short(i) && runs.has(key(i)))).length + runs.size
+    return [d.occasion, d.id, d.slides, d.slots, +(cover * 100).toFixed(1), +(Math.max(...areas) * 100).toFixed(1), +(Math.min(...areas) * 100).toFixed(1), textCount, count('sticker')]
   })
 })).filter((r) => !wanted || wanted.includes(r[0]) || wanted.includes(r[1]))
 const flag = (r) => r[4] < 45 ? 'LOW ' : r[4] > 65 || r[5] < 50 || r[6] < 15 || r[7] > 6 || r[8] < 3 || r[8] > 6 ? 'chk ' : 'ok  '
