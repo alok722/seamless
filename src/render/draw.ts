@@ -4,6 +4,8 @@ import { frameInsets, hashString, maskPath, roughEdge, type Insets } from './mas
 import { drawPattern } from './patterns'
 import { layoutText, pillPadding } from '../text/layout'
 import { sizeOf, stickerKey, type Assets, type ImageSource } from './assets'
+import { adjustedSource } from './adjustCache'
+import { effectiveAdjust } from './filters'
 
 type Ctx = CanvasRenderingContext2D
 
@@ -119,8 +121,16 @@ export function drawPhoto(ctx: Ctx, item: PhotoItem, img: ImageSource | undefine
     if (sw > 0 && sh > 0) {
       ctx.save()
       ctx.clip(inner)
-      if (item.filter === 'bw') ctx.filter = 'grayscale(1)'
-      ctx.drawImage(img, sx, sy, sw, sh, 0, 0, iw, ih)
+      ctx.drawImage(adjustedSource(img, item), sx, sy, sw, sh, 0, 0, iw, ih)
+      const vignette = effectiveAdjust(item).adjust.vignette
+      if (vignette > 0) {
+        const r = Math.hypot(iw, ih) / 2
+        const g = ctx.createRadialGradient(iw / 2, ih / 2, r * 0.45, iw / 2, ih / 2, r)
+        g.addColorStop(0, 'rgba(0,0,0,0)')
+        g.addColorStop(1, `rgba(0,0,0,${(vignette / 100) * 0.6})`)
+        ctx.fillStyle = g
+        ctx.fillRect(0, 0, iw, ih)
+      }
       ctx.restore()
     }
   }
