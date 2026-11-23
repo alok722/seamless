@@ -57,6 +57,15 @@ describe('applyTemplate', () => {
     expect(photos(next)[0]).toMatchObject({ origin: 'template', cornerRadius: 12, opacity: 1 })
   })
 
+  it('passes mask, frame, shadow and filter from the layout and the slot', () => {
+    const shadow = { color: 'rgba(0,0,0,0.25)', blur: 24, offsetY: 10 }
+    const base = option(2, { slotStyle: { cornerRadius: 0, borderWidth: 0, borderColor: '#ffffff', frame: 'print', shadow, filter: 'bw' } })
+    base.layout.slots[1].style = { mask: { kind: 'path', d: 'M0 0 L1 0 L1 1 Z' }, frame: 'none', shadow: null }
+    const [a, b] = photos(applyTemplate(doc([]), base, ['a', 'b']))
+    expect(a).toMatchObject({ mask: { kind: 'rect' }, frame: 'print', shadow, filter: 'bw' })
+    expect(b).toMatchObject({ mask: { kind: 'path', d: 'M0 0 L1 0 L1 1 Z' }, frame: 'none', shadow: null, filter: 'bw' })
+  })
+
   it('keeps user text and stickers above slots', () => {
     const next = applyTemplate(doc([text('user'), item({ id: 'old', photoId: 'a' })]), option(2), ['a', 'b'])
     expect(next.items.map((i) => i.kind)).toEqual(['photo', 'photo', 'text'])

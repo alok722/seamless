@@ -8,6 +8,7 @@ export const fullbleed: TemplateFamily = {
   id: 'fullbleed',
   name: 'Full-bleed panorama',
   variants: 6,
+  overlay: true,
   generate(p) {
     const { photoCount: n, slides, variant } = p
     const insets = n - 1

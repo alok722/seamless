@@ -1,14 +1,18 @@
 import type { Format } from '../model/types'
+import { curves } from './families/curves'
 import { film } from './families/film'
 import { fullbleed } from './families/fullbleed'
 import { grid } from './families/grid'
 import { hero } from './families/hero'
+import { insetPrints } from './families/insetPrints'
 import { panorama } from './families/panorama'
+import { polaroidWall } from './families/polaroidWall'
 import { scattered } from './families/scattered'
 import { staggered } from './families/staggered'
+import { tornBands } from './families/tornBands'
 import type { TemplateFamily, TemplateLayout, TemplateOption } from './types'
 
-export const FAMILIES: TemplateFamily[] = [panorama, hero, grid, staggered, fullbleed, film, scattered]
+export const FAMILIES: TemplateFamily[] = [panorama, hero, grid, staggered, fullbleed, film, scattered, curves, tornBands, insetPrints, polaroidWall]
 
 const STEP = 20
 
