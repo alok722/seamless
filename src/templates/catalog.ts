@@ -1,5 +1,6 @@
 import type { Format } from '../model/types'
 import type { UserTemplateRecord } from '../storage/db'
+import { DESIGNED, type DesignedTemplate } from './designed'
 import { curves } from './families/curves'
 import { film } from './families/film'
 import { fullbleed } from './families/fullbleed'
@@ -18,7 +19,7 @@ export const FAMILIES: TemplateFamily[] = [panorama, hero, grid, staggered, full
 
 const STEP = 20
 
-function signature(layout: TemplateLayout): string {
+export function signature(layout: TemplateLayout): string {
   const r = (v: number) => Math.round(v / STEP)
   const slots = layout.slots
     .map((s) => [r(s.x), r(s.y), r(s.width), r(s.height), Math.round(s.rotation), s.style ? JSON.stringify(s.style) : ''].join(','))
@@ -70,7 +71,28 @@ export function userTemplateOptions(records: UserTemplateRecord[], slides: numbe
     .map((r) => ({ id: r.id, family: 'mine', name: r.name, layout: r.layout }))
 }
 
+function designedOption(d: DesignedTemplate, slides: number, format: Format): TemplateOption {
+  return { id: `designed:${d.id}`, family: 'designed', name: d.name, tags: d.tags, layout: d.build(slides, format) }
+}
+
+export function familyName(key: TemplateOption['family'] | 'all'): string {
+  if (key === 'all') return 'All'
+  if (key === 'mine') return 'Mine'
+  if (key === 'designed') return 'Designed'
+  return FAMILIES.find((f) => f.id === key)!.name
+}
+
+export const DESIGNED_TAGS =[...new Set(DESIGNED.flatMap((d) => d.tags))]
+
+export function listDesigned(photoCount: number, slides: number, format: Format): TemplateOption[] {
+  return DESIGNED.filter((d) => d.slides === slides && Math.abs(photoCount - d.slots) <= 2).map((d) => designedOption(d, slides, format))
+}
+
 export function templateById(id: string, photoCount: number, slides: number, format: Format): TemplateOption | null {
+  if (id.startsWith('designed:')) {
+    const d = DESIGNED.find((t) => `designed:${t.id}` === id)
+    return d ? designedOption(d, slides, format) : null
+  }
   const [base, themeId] = id.split('@')
   const [familyId, v] = base.split(':')
   const family = FAMILIES.find((f) => f.id === familyId)

@@ -7,15 +7,16 @@ import type { Format } from '../../model/types'
 import { assetsOf, type ImageSource } from '../../render/assets'
 import { saveProject } from '../../storage/projectsRepo'
 import { applyTemplate } from '../../templates/apply'
-import { FAMILIES, listTemplates } from '../../templates/catalog'
-import type { Style, TemplateOption } from '../../templates/types'
+import { familyName, FAMILIES, listDesigned, listTemplates } from '../../templates/catalog'
+import type { TemplateOption } from '../../templates/types'
 import { BrandMark } from '../BrandMark'
 import { useNotices } from '../notices'
 import { loadSamples } from '../samples'
 import { useTitle } from '../useTitle'
 import { TemplateThumb } from './TemplateThumb'
+import { TagChips } from './TagChips'
 import { ThemeChips } from './ThemeChips'
-import { matchesLook, type Look } from './themeFilter'
+import { isShown, type Look } from './themeFilter'
 
 const MAX_PHOTOS = 40
 const placeholderId = (i: number) => `placeholder-${i}`
@@ -73,8 +74,9 @@ export function TemplateBrowserScreen() {
   const [format, setFormat] = useState<Format>('portrait')
   const [slides, setSlides] = useState(4)
   const [count, setCount] = useState(10)
-  const [filter, setFilter] = useState<Style | 'all'>('all')
+  const [filter, setFilter] = useState<TemplateOption['family'] | 'all'>('all')
   const [look, setLook] = useState<Look>('all')
+  const [tag, setTag] = useState<string | null>(null)
   const samples = useSamples()
   const assets = useMemo(
     () => assetsOf(new Map(Array.from({ length: MAX_PHOTOS }, (_, i) => [placeholderId(i), samples.tiles[i % samples.tiles.length]]))),
@@ -82,8 +84,8 @@ export function TemplateBrowserScreen() {
   )
   const [creating, setCreating] = useState(false)
   const base = useMemo(() => createProject({ format, slides }), [format, slides])
-  const options = useMemo(() => listTemplates(count, slides, format), [count, slides, format])
-  const shown = options.filter((o) => (filter === 'all' || o.family === filter) && matchesLook(o, look))
+  const options = useMemo(() => [...listDesigned(count, slides, format), ...listTemplates(count, slides, format)], [count, slides, format])
+  const shown = options.filter((o) => isShown(o, { family: filter, look, tag, count }))
   const ids = useMemo(() => Array.from({ length: count }, (_, i) => placeholderId(i)), [count])
 
   const start = async (option: TemplateOption) => {
@@ -131,13 +133,13 @@ export function TemplateBrowserScreen() {
           <Stepper label="Photos" value={count} min={1} max={MAX_PHOTOS} onChange={setCount} testId="tb-photos" />
         </div>
         <div className="chips" role="group" aria-label="Filter templates">
-          {(['all', ...FAMILIES.map((f) => f.id)] as const).map((key) => (
+          {(['all', 'designed', ...FAMILIES.map((f) => f.id)] as const).map((key) => (
             <button key={key} className="chip" data-testid={`tb-filter-${key}`} aria-pressed={filter === key} onClick={() => setFilter(key)}>
-              {key === 'all' ? 'All' : FAMILIES.find((f) => f.id === key)!.name}
+              {familyName(key)}
             </button>
           ))}
         </div>
-        <ThemeChips value={look} onChange={setLook} testPrefix="tb-theme" />
+        {filter === 'designed' ? <TagChips value={tag} onChange={setTag} testPrefix="tb-tag" /> : <ThemeChips value={look} onChange={setLook} testPrefix="tb-theme" />}
         <p className="tpl-count">{shown.length} layouts{samples.state === 'ready' ? ' · shown with sample photos' : ''}</p>
         <div className="tpl-grid" data-testid="tpl-grid" data-samples={samples.state}>
           {shown.map((o) => (
