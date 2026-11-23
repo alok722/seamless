@@ -17,6 +17,17 @@ export interface UserStickerRecord {
   deleted?: boolean
 }
 
+export interface UserBackgroundRecord {
+  id: string
+  name: string
+  blob: Blob
+  thumb?: Blob
+  width: number
+  height: number
+  createdAt: number
+  deleted?: boolean
+}
+
 export interface UserFontRecord {
   id: string
   family: string
@@ -41,6 +52,7 @@ class SeamlessDB extends Dexie {
   stickers!: EntityTable<UserStickerRecord, 'id'>
   fonts!: EntityTable<UserFontRecord, 'id'>
   userTemplates!: EntityTable<UserTemplateRecord, 'id'>
+  backgrounds!: EntityTable<UserBackgroundRecord, 'id'>
 
   constructor() {
     super('seamless')
@@ -55,6 +67,9 @@ class SeamlessDB extends Dexie {
     })
     this.version(3).stores({
       userTemplates: 'id, createdAt',
+    })
+    this.version(4).stores({
+      backgrounds: 'id, createdAt',
     })
   }
 }

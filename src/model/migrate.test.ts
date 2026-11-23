@@ -70,6 +70,21 @@ describe('migrateDoc', () => {
     expect(migrateDoc(d)).toBe(d)
   })
 
+  it('leaves every old background kind untouched', () => {
+    const backgrounds = [
+      { kind: 'solid', color: '#123456' },
+      { kind: 'linear', angle: 30, stops: [{ offset: 0, color: '#000000' }, { offset: 1, color: '#ffffff' }] },
+      { kind: 'photo', photoId: 'ph1', blur: 40, dim: 0.2 },
+      { kind: 'pattern', style: 'grain', colors: ['#eeeeee', '#dddddd'], seed: 7 },
+    ]
+    for (const background of backgrounds) {
+      expect(migrateDoc({ ...v1Doc(), background }).background).toEqual(background)
+      expect(migrateDoc({ ...v2Doc(), background }).background).toEqual(background)
+      const v3 = { ...createProject(), background }
+      expect(migrateDoc(v3).background).toBe(background)
+    }
+  })
+
   it('throws on schemaVersion 4', () => {
     expect(() => migrateDoc({ ...v1Doc(), schemaVersion: 4 })).toThrow('Unsupported project version')
   })

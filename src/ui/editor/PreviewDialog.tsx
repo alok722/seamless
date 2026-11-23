@@ -18,7 +18,7 @@ function Slide({ canvas }: { canvas: HTMLCanvasElement }) {
 }
 
 export function PreviewDialog({ onClose }: { onClose(): void }) {
-  const { store, images, stickers } = useEditorContext()
+  const { store, images, stickers, backgroundImage } = useEditorContext()
   const [doc] = useState(() => store.getState().doc)
   const [index, setIndex] = useState(0)
   const track = useRef<HTMLDivElement>(null)
@@ -28,13 +28,13 @@ export function PreviewDialog({ onClose }: { onClose(): void }) {
 
   const slides = useMemo(() => {
     const scale = (MEDIA_WIDTH * window.devicePixelRatio) / SLIDE_WIDTH
-    const assets = assetsOf(images, backgroundCanvas(doc, images), stickers)
+    const assets = assetsOf(images, backgroundCanvas(doc, images, Infinity, backgroundImage), stickers)
     return Array.from({ length: doc.slides }, (_, i) => {
       const c = renderSlide(doc, assets, i, scale)
       c.className = 'phone__canvas'
       return c
     })
-  }, [doc, images, stickers])
+  }, [doc, images, stickers, backgroundImage])
 
   const moving = useRef(false)
 

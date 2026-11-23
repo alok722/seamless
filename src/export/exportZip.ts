@@ -2,7 +2,8 @@ import { zipSync } from 'fflate'
 import { canvasSize } from '../model/formats'
 import { isParked, itemsOnSlide } from '../model/geometry'
 import type { Item, ProjectDoc, StickerRef } from '../model/types'
-import { assetsOf, blurredCover, stickerKey } from '../render/assets'
+import { assetsOf, backgroundLayer, stickerKey } from '../render/assets'
+import { loadBackgroundImage } from '../backgrounds/load'
 import { loadStickerImage, stickerPx } from '../stickers/builtin'
 import { renderSlide, type ImageSource } from '../render/renderSlide'
 import { ensureFonts } from '../text/fonts'
@@ -39,15 +40,15 @@ async function loadBackground(
   height: number,
 ): Promise<HTMLCanvasElement | null> {
   const bg = doc.background
-  if (bg.kind !== 'photo') return null
+  if (bg.kind !== 'photo' && bg.kind !== 'image') return null
   let bmp: ImageBitmap
   try {
-    bmp = await loadImage(bg.photoId)
+    bmp = await (bg.kind === 'photo' ? loadImage(bg.photoId) : loadBackgroundImage(bg.source))
   } catch (err) {
-    throw new Error('Could not load the background photo', { cause: err })
+    throw new Error(bg.kind === 'photo' ? 'Could not load the background photo' : 'Could not load the background image', { cause: err })
   }
   try {
-    return blurredCover(bmp, width, height, bg.blur)
+    return backgroundLayer(bg, bmp, width, height)
   } finally {
     bmp.close()
   }

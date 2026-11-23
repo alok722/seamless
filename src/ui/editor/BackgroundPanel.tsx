@@ -1,9 +1,16 @@
-import { useCallback } from 'react'
-import { Shuffle } from 'lucide-react'
-import type { Background, PatternStyle } from '../../model/types'
+import { useCallback, useRef, useState } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { ImagePlus, Shuffle, X } from 'lucide-react'
+import type { Background, BackgroundSource, PatternStyle } from '../../model/types'
 import { drawPattern, PATTERN_PALETTES } from '../../render/patterns'
+import { isTexture } from '../../render/textures'
+import { LIBRARY, libraryThumbUrl, type LibraryBackground } from '../../backgrounds/catalog'
+import { BACKGROUND_ACCEPT, importBackgroundFile } from '../../backgrounds/load'
+import { TEXTURE_PRESETS } from '../../backgrounds/presets'
+import { deleteBackground, listBackgrounds } from '../../storage/assetsRepo'
 import { MiniCanvas } from '../MiniCanvas'
 import { BlobImage } from '../BlobImage'
+import { notifyFailures } from '../notices'
 import { useEditor, useEditorContext } from './editorContext'
 import { ColorField } from './fields/ColorField'
 import { SliderField } from './fields/SliderField'
@@ -28,6 +35,10 @@ const PATTERNS: { style: PatternStyle; label: string }[] = [
   { style: 'grain', label: 'Paper' },
 ]
 
+const TILE_SCALE = 0.5
+
+type ImageBackground = Extract<Background, { kind: 'image' }>
+
 const randomSeed = () => Math.floor(Math.random() * 1e6)
 
 const linear = (a: string, b: string, angle = 0): Background => ({
@@ -39,7 +50,14 @@ const linear = (a: string, b: string, angle = 0): Background => ({
   ],
 })
 
-function PatternPreview({ style, colors, seed }: { style: PatternStyle; colors: string[]; seed: number }) {
+const sameSource = (bg: Background, source: BackgroundSource) => bg.kind === 'image' && bg.source.set === source.set && bg.source.id === source.id
+
+function imageBackground(bg: Background, source: BackgroundSource, fit: 'cover' | 'tile'): ImageBackground {
+  const keep = bg.kind === 'image' || bg.kind === 'photo' ? { blur: bg.blur, dim: bg.dim } : { blur: 0, dim: 0 }
+  return { kind: 'image', source, fit, scale: fit === 'tile' ? TILE_SCALE : 1, ...keep }
+}
+
+function PatternPreview({ style, colors, seed, width = 96, height = 40 }: { style: PatternStyle; colors: string[]; seed: number; width?: number; height?: number }) {
   const draw = useCallback(
     (ctx: CanvasRenderingContext2D, w: number, h: number) => {
       ctx.scale(w / 1620, h / 675)
@@ -47,7 +65,160 @@ function PatternPreview({ style, colors, seed }: { style: PatternStyle; colors: 
     },
     [style, colors, seed],
   )
-  return <MiniCanvas width={96} height={40} draw={draw} className="pattern-cell__canvas" />
+  return <MiniCanvas width={width} height={height} draw={draw} className="pattern-cell__canvas" />
+}
+
+function ImageControls({ bg }: { bg: ImageBackground }) {
+  const { store } = useEditorContext()
+  const setFit = (fit: 'cover' | 'tile') => store.getState().setBackground({ ...bg, fit, scale: fit === 'tile' && bg.fit !== 'tile' ? TILE_SCALE : bg.scale })
+  return (
+    <div className="bg-controls" data-testid="bg-image-controls">
+      <div className="segmented segmented--full" role="radiogroup" aria-label="Fit">
+        <button role="radio" className="segmented__item" aria-checked={bg.fit === 'cover'} data-testid="bg-fit-cover" onClick={() => setFit('cover')}>
+          Cover
+        </button>
+        <button role="radio" className="segmented__item" aria-checked={bg.fit === 'tile'} data-testid="bg-fit-tile" onClick={() => setFit('tile')}>
+          Tile
+        </button>
+      </div>
+      {bg.fit === 'tile' && (
+        <SliderField
+          label="Scale"
+          testId="bg-image-scale"
+          min={10}
+          max={200}
+          value={bg.scale}
+          scale={100}
+          unit="%"
+          mutate={(d, v) => {
+            if (d.background.kind === 'image') d.background.scale = Math.max(0.1, v)
+          }}
+        />
+      )}
+      <SliderField
+        label="Blur"
+        testId="bg-image-blur"
+        min={0}
+        max={120}
+        value={bg.blur}
+        mutate={(d, v) => {
+          if (d.background.kind === 'image') d.background.blur = v
+        }}
+      />
+      <SliderField
+        label="Darken"
+        testId="bg-image-dim"
+        min={0}
+        max={60}
+        value={bg.dim}
+        scale={100}
+        unit="%"
+        mutate={(d, v) => {
+          if (d.background.kind === 'image') d.background.dim = v
+        }}
+      />
+    </div>
+  )
+}
+
+function Library({ bg, set }: { bg: Background; set(b: Background): void }) {
+  const [group, setGroup] = useState<LibraryBackground['group']>(bg.kind === 'image' && LIBRARY.find((l) => l.id === bg.source.id)?.group === 'textures' ? 'textures' : 'skies')
+  return (
+    <>
+      <div className="chips chips--tight" role="group" aria-label="Library">
+        {(['skies', 'textures'] as const).map((g) => (
+          <button key={g} className="chip" aria-pressed={group === g} data-testid={`bg-library-tab-${g}`} onClick={() => setGroup(g)}>
+            {g === 'skies' ? 'Skies' : 'Textures'}
+          </button>
+        ))}
+      </div>
+      <div className={`bg-library bg-library--${group}`}>
+        {LIBRARY.filter((l) => l.group === group).map((l) => {
+          const source: BackgroundSource = { set: 'library', id: l.id }
+          return (
+            <button
+              key={l.id}
+              className="bg-thumb"
+              data-testid={`bg-library-${l.id}`}
+              aria-label={l.name}
+              title={l.name}
+              aria-pressed={sameSource(bg, source)}
+              onClick={() => set(imageBackground(bg, source, l.fit))}
+            >
+              <img src={libraryThumbUrl(l.id)} alt="" loading="lazy" decoding="async" draggable={false} />
+            </button>
+          )
+        })}
+      </div>
+    </>
+  )
+}
+
+function MyBackgrounds({ bg, set }: { bg: Background; set(b: Background): void }) {
+  const { store } = useEditorContext()
+  const mine = useLiveQuery(listBackgrounds)
+  const input = useRef<HTMLInputElement>(null)
+  const [busy, setBusy] = useState(0)
+  const upload = async (files: File[]) => {
+    const failed: { name: string; reason: string }[] = []
+    setBusy(files.length)
+    let last: string | null = null
+    for (const f of files) {
+      try {
+        last = (await importBackgroundFile(f)).id
+      } catch (err) {
+        failed.push({ name: f.name, reason: (err as Error).message })
+      }
+      setBusy((n) => n - 1)
+    }
+    notifyFailures(failed)
+    if (last) set(imageBackground(store.getState().doc.background, { set: 'user', id: last }, 'cover'))
+  }
+  return (
+    <>
+      <input
+        ref={input}
+        type="file"
+        hidden
+        multiple
+        accept={BACKGROUND_ACCEPT}
+        data-testid="bg-upload-input"
+        onChange={(e) => {
+          const files = [...(e.target.files ?? [])]
+          e.target.value = ''
+          void upload(files)
+        }}
+      />
+      <button className="btn btn--block" data-testid="bg-upload" disabled={busy > 0} onClick={() => input.current?.click()}>
+        <ImagePlus size={15} strokeWidth={1.75} /> {busy > 0 ? `Adding ${busy === 1 ? 'image' : `${busy} images`}…` : 'Upload images'}
+      </button>
+      <p className="panel__hint">JPG, PNG or WebP up to 25 MB. Stays on this device.</p>
+      {mine && mine.length > 0 && (
+        <div className="bg-library bg-library--mine">
+          {mine.map((b, i) => {
+            const source: BackgroundSource = { set: 'user', id: b.id }
+            return (
+              <div key={b.id} className="my-sticker">
+                <button
+                  className="bg-thumb"
+                  data-testid={`bg-mine-${i}`}
+                  aria-label={`Use ${b.name}`}
+                  title={b.name}
+                  aria-pressed={sameSource(bg, source)}
+                  onClick={() => set(imageBackground(bg, source, 'cover'))}
+                >
+                  <BlobImage blob={b.thumb ?? b.blob} draggable={false} />
+                </button>
+                <button className="my-sticker__delete" data-testid={`bg-mine-delete-${i}`} aria-label={`Remove ${b.name}`} title="Remove" onClick={() => void deleteBackground(b.id)}>
+                  <X size={12} strokeWidth={2} />
+                </button>
+              </div>
+            )
+          })}
+        </div>
+      )}
+    </>
+  )
 }
 
 export function BackgroundPanel() {
@@ -55,6 +226,7 @@ export function BackgroundPanel() {
   const bg = useEditor((s) => s.doc.background)
   const set = (b: Background) => store.getState().setBackground(b)
   const visible = photos.filter((p) => !hiddenPhotoIds.has(p.id))
+  const texture = bg.kind === 'pattern' && isTexture(bg.style) ? bg : null
 
   return (
     <aside className="panel" data-testid="background-panel">
@@ -120,49 +292,52 @@ export function BackgroundPanel() {
         </>
       )}
 
-      <h3>Abstract</h3>
-      <div className="pattern-grid">
-        {PATTERNS.map((p) => {
-          const colors = bg.kind === 'pattern' ? bg.colors : PATTERN_PALETTES[0]
-          const seed = bg.kind === 'pattern' ? bg.seed : 3
-          return (
-            <button
-              key={p.style}
-              className="pattern-cell"
-              data-testid={`bg-pattern-${p.style}`}
-              aria-label={p.label}
-              title={p.label}
-              aria-pressed={bg.kind === 'pattern' && bg.style === p.style}
-              onClick={() => set({ kind: 'pattern', style: p.style, colors, seed: bg.kind === 'pattern' ? bg.seed : randomSeed() })}
-            >
-              <PatternPreview style={p.style} colors={colors} seed={seed} />
-              <span>{p.label}</span>
-            </button>
-          )
-        })}
+      <h3>Textures</h3>
+      <div className="texture-grid">
+        {TEXTURE_PRESETS.map((p) => (
+          <button
+            key={p.id}
+            className="texture-cell"
+            data-testid={`bg-texture-${p.id}`}
+            aria-label={p.label}
+            title={p.label}
+            aria-pressed={texture?.style === p.style && texture.colors.join() === p.colors.join()}
+            onClick={() => set({ kind: 'pattern', style: p.style, colors: p.colors, seed: p.seed })}
+          >
+            <PatternPreview style={p.style} colors={p.colors} seed={p.seed} width={60} height={44} />
+          </button>
+        ))}
       </div>
-      {bg.kind === 'pattern' && (
-        <>
-          <div className="swatches">
-            {PATTERN_PALETTES.map((pal, i) => (
-              <button
-                key={pal.join()}
-                className="swatch"
-                data-testid={`bg-palette-${i}`}
-                aria-label={`Palette ${i + 1}`}
-                aria-pressed={bg.colors.join() === pal.join()}
-                style={{ background: `linear-gradient(90deg, ${pal.join(', ')})` }}
-                onClick={() => set({ ...bg, colors: pal })}
+      {texture && (
+        <div className="bg-controls">
+          <div className="bg-colors">
+            {texture.colors.map((c, i) => (
+              <ColorField
+                key={i}
+                label={`Colour ${i + 1}`}
+                testId={`bg-texture-color-${i}`}
+                value={c}
+                mutate={(d, color) => {
+                  if (d.background.kind === 'pattern') d.background.colors[i] = color
+                }}
               />
             ))}
           </div>
-          <button className="btn btn--block" data-testid="bg-pattern-shuffle" onClick={() => set({ ...bg, seed: randomSeed() })}>
+          <button className="btn btn--block" data-testid="bg-texture-shuffle" onClick={() => set({ ...texture, seed: randomSeed() })}>
             <Shuffle size={15} strokeWidth={1.75} /> Shuffle
           </button>
-        </>
+        </div>
       )}
 
-      <h3>Photo</h3>
+      <h3>Library</h3>
+      <Library bg={bg} set={set} />
+      {bg.kind === 'image' && bg.source.set === 'library' && <ImageControls bg={bg} />}
+
+      <h3>My backgrounds</h3>
+      <MyBackgrounds bg={bg} set={set} />
+      {bg.kind === 'image' && bg.source.set === 'user' && <ImageControls bg={bg} />}
+
+      <h3>Your photos</h3>
       {visible.length === 0 ? (
         <p className="panel__hint">Add photos to use one as a blurred background.</p>
       ) : (
@@ -205,6 +380,48 @@ export function BackgroundPanel() {
               if (d.background.kind === 'photo') d.background.dim = v
             }}
           />
+        </>
+      )}
+
+      <h3>Abstract</h3>
+      <div className="pattern-grid">
+        {PATTERNS.map((p) => {
+          const colors = bg.kind === 'pattern' && !texture ? bg.colors : PATTERN_PALETTES[0]
+          const seed = bg.kind === 'pattern' ? bg.seed : 3
+          return (
+            <button
+              key={p.style}
+              className="pattern-cell"
+              data-testid={`bg-pattern-${p.style}`}
+              aria-label={p.label}
+              title={p.label}
+              aria-pressed={bg.kind === 'pattern' && bg.style === p.style}
+              onClick={() => set({ kind: 'pattern', style: p.style, colors, seed: bg.kind === 'pattern' ? bg.seed : randomSeed() })}
+            >
+              <PatternPreview style={p.style} colors={colors} seed={seed} />
+              <span>{p.label}</span>
+            </button>
+          )
+        })}
+      </div>
+      {bg.kind === 'pattern' && !texture && (
+        <>
+          <div className="swatches">
+            {PATTERN_PALETTES.map((pal, i) => (
+              <button
+                key={pal.join()}
+                className="swatch"
+                data-testid={`bg-palette-${i}`}
+                aria-label={`Palette ${i + 1}`}
+                aria-pressed={bg.colors.join() === pal.join()}
+                style={{ background: `linear-gradient(90deg, ${pal.join(', ')})` }}
+                onClick={() => set({ ...bg, colors: pal })}
+              />
+            ))}
+          </div>
+          <button className="btn btn--block" data-testid="bg-pattern-shuffle" onClick={() => set({ ...bg, seed: randomSeed() })}>
+            <Shuffle size={15} strokeWidth={1.75} /> Shuffle
+          </button>
         </>
       )}
     </aside>
