@@ -268,3 +268,15 @@ test('deleting the cropped item ends crop mode', () => {
   s.getState().removeSelected()
   expect(s.getState().cropId).toBeNull()
 })
+
+test('applyTemplate is one undo step', async () => {
+  const { listTemplates } = await import('../templates/catalog')
+  const s = storeWithItems(['a', 'b'])
+  const before = s.getState().doc
+  const option = listTemplates(2, 1, 'portrait')[0]
+  s.getState().applyTemplate(option, ['p1', 'p2'])
+  expect(s.getState().doc.templateRef?.templateId).toBe(option.id)
+  expect(s.getState().doc.items.filter((i) => i.kind === 'photo').map((i) => (i.kind === 'photo' ? i.photoId : null))).toEqual(['p1', 'p2', null, null])
+  s.getState().undo()
+  expect(s.getState().doc.items).toEqual(before.items)
+})

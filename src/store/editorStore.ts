@@ -4,6 +4,8 @@ import { canvasSize } from '../model/formats'
 import { isParked, panCrop, readingOrder, zoomCrop } from '../model/geometry'
 import { resizeProject } from '../model/project'
 import type { Background, Format, Item, PhotoItem, ProjectDoc, StickerItem, TextItem } from '../model/types'
+import { applyTemplate } from '../templates/apply'
+import type { TemplateOption } from '../templates/types'
 import { History } from './history'
 
 export interface EditorState {
@@ -19,6 +21,7 @@ export interface EditorState {
   setPhoto(itemId: string, photoId: string): void
   swapPhotos(aId: string, bId: string): void
   fillEmpty(photoIds: string[]): void
+  applyTemplate(option: TemplateOption, photoIds: (string | null)[]): void
   commit(mutate: (d: ProjectDoc) => void): void
   beginGesture(): void
   updateGesture(mutate: (d: ProjectDoc) => void): void
@@ -137,6 +140,12 @@ export function createEditorStore(initial: ProjectDoc): EditorStore {
           ;[a.photoId, b.photoId] = [b.photoId, a.photoId]
           ;[a.crop, b.crop] = [b.crop, a.crop]
         }),
+
+      applyTemplate: (option, photoIds) => {
+        const doc = get().doc
+        replaceDoc({ ...applyTemplate(doc, option, photoIds), modifiedAt: Math.max(Date.now(), doc.modifiedAt + 1) })
+        set({ selectedIds: [], cropId: null })
+      },
 
       fillEmpty: (photoIds) =>
         get().commit((d) => {
