@@ -161,26 +161,41 @@ export function AdjustPanel({ items }: { items: PhotoItem[] }) {
     if (Object.keys(next).length) it.adjust = next
     else delete it.adjust
   }
+  const lead = items.find((it) => it.filter !== 'none') ?? first
   const dirty = items.some((it) => it.filter !== 'none' || it.filterAmount !== undefined || (it.adjust && Object.keys(it.adjust).length > 0))
   return (
     <section className="adjust" aria-label="Filters and adjustments">
       <h3>Filter</h3>
       <div className="preset-strip" role="group" aria-label="Filter presets">
         {FILTER_PRESETS.map((p, i) => (
-          <button key={p.id} className="preset" data-testid={`adjust-preset-${p.id}`} aria-pressed={first.filter === p.id} onClick={() => s.updateItems([...ids], { filter: p.id })}>
+          <button key={p.id} className="preset" data-testid={`adjust-preset-${p.id}`} aria-pressed={first.filter === p.id} onClick={() =>
+              s.commit((d) =>
+                each(d, (it) => {
+                  it.filter = p.id
+                  it.filterSource = 'user'
+                  delete it.filterAmount
+                }),
+              )
+            }
+          >
             <MiniCanvas width={SWATCH} height={SWATCH} draw={draws[i]} className="preset__thumb" />
             <span className="preset__name">{p.name}</span>
           </button>
         ))}
       </div>
-      {first.filter !== 'none' && (
+      {lead.filter !== 'none' && (
         <AdjustSlider
           label="Intensity"
           testId="adjust-amount"
           min={0}
           max={100}
-          value={first.filterAmount ?? 100}
-          apply={(d, v) => each(d, (it) => (it.filterAmount = v))}
+          value={lead.filterAmount ?? 100}
+          apply={(d, v) =>
+            each(d, (it) => {
+              it.filterAmount = v
+              it.filterSource = 'user'
+            })
+          }
           onReset={() => s.commit((d) => each(d, (it) => delete it.filterAmount))}
         />
       )}
@@ -214,6 +229,7 @@ export function AdjustPanel({ items }: { items: PhotoItem[] }) {
               each(d, (it) => {
                 it.filter = 'none'
                 delete it.filterAmount
+                delete it.filterSource
                 delete it.adjust
               }),
             )
@@ -229,6 +245,7 @@ export function AdjustPanel({ items }: { items: PhotoItem[] }) {
               for (const it of d.items) {
                 if (it.kind !== 'photo') continue
                 it.filter = first.filter
+                it.filterSource = 'user'
                 if (first.filterAmount === undefined) delete it.filterAmount
                 else it.filterAmount = first.filterAmount
                 if (first.adjust) it.adjust = { ...first.adjust }

@@ -92,6 +92,21 @@ describe('applyTemplate', () => {
     expect(photos(own)[0]).toMatchObject({ photoId: 'a', filter: 'bw' })
   })
 
+  it('keeps a look the user picked inside a theme across a theme reapply', () => {
+    const bwTheme = option(2, { slotStyle: { cornerRadius: 0, borderWidth: 0, borderColor: '#ffffff', filter: 'bw' } }, 'grid:0@bw')
+    const ref = { templateRef: { templateId: 'grid:0@bw', background: null } }
+    const softer = item({ id: 's', photoId: 'a', filter: 'bw', filterAmount: 40, filterSource: 'user' })
+    const original = item({ id: 'o', photoId: 'b', filter: 'none', filterSource: 'user' })
+    const [a, b] = photos(applyTemplate(doc([softer, original], ref), bwTheme, ['a', 'b']))
+    expect(a).toMatchObject({ photoId: 'a', filter: 'bw', filterAmount: 40 })
+    expect(b).toMatchObject({ photoId: 'b', filter: 'none' })
+  })
+
+  it('flip travels with the photo', () => {
+    const next = applyTemplate(doc([item({ photoId: 'a', flipX: true })]), option(2), ['b', 'a'])
+    expect(photos(next)[1]).toMatchObject({ photoId: 'a', flipX: true })
+  })
+
   it('keeps user text and stickers above slots', () => {
     const next = applyTemplate(doc([text('user'), item({ id: 'old', photoId: 'a' })]), option(2), ['a', 'b'])
     expect(next.items.map((i) => i.kind)).toEqual(['photo', 'photo', 'text'])

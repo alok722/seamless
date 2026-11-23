@@ -68,6 +68,7 @@ export interface PhotoItem extends BaseItem {
   shadow: PhotoShadow | null
   filter: FilterId
   filterAmount?: number
+  filterSource?: 'user'
   adjust?: Partial<Adjustments>
   flipX?: boolean
 }

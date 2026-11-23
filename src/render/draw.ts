@@ -4,7 +4,7 @@ import { frameInsets, hashString, maskPath, roughEdge, type Insets } from './mas
 import { drawPattern } from './patterns'
 import { layoutText, pillPadding } from '../text/layout'
 import { sizeOf, stickerKey, type Assets, type ImageSource } from './assets'
-import { adjustedSource } from './adjustCache'
+import { adjustedPatch, adjustResolution } from './adjustCache'
 import { effectiveAdjust } from './filters'
 
 type Ctx = CanvasRenderingContext2D
@@ -129,7 +129,9 @@ export function drawPhoto(ctx: Ctx, item: PhotoItem, img: ImageSource | undefine
         ctx.translate(iw, 0)
         ctx.scale(-1, 1)
       }
-      ctx.drawImage(adjustedSource(img, item), sx, sy, sw, sh, 0, 0, iw, ih)
+      const patch = adjustedPatch(img, item, { sx, sy, sw, sh }, iw, ih, adjustResolution(transformScale(ctx)))
+      if (patch) ctx.drawImage(patch, 0, 0, iw, ih)
+      else ctx.drawImage(img, sx, sy, sw, sh, 0, 0, iw, ih)
       const vignette = effectiveAdjust(item).adjust.vignette
       if (vignette > 0) {
         const r = Math.hypot(iw, ih) / 2

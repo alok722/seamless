@@ -196,6 +196,8 @@ export function createEditorStore(initial: ProjectDoc, options: EditorOptions = 
           ;[a.filter, b.filter] = [b.filter, a.filter]
           ;[a.filterAmount, b.filterAmount] = [b.filterAmount, a.filterAmount]
           ;[a.adjust, b.adjust] = [b.adjust, a.adjust]
+          ;[a.filterSource, b.filterSource] = [b.filterSource, a.filterSource]
+          ;[a.flipX, b.flipX] = [b.flipX, a.flipX]
         }),
 
       applyTemplate: (option, photoIds) => {

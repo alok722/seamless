@@ -28,10 +28,12 @@ export function templatePhotos(doc: ProjectDoc, allPhotoIds: string[]): { ids: s
 function carry(slot: PhotoItem, from: PhotoItem | undefined, themeFilter: PhotoItem['filter'] | undefined): PhotoItem {
   if (!from) return slot
   const out = { ...slot, crop: from.crop }
-  if (from.filter !== 'none' && from.filter !== themeFilter) {
+  if (from.filterSource === 'user' || (from.filter !== 'none' && from.filter !== themeFilter)) {
     out.filter = from.filter
     if (from.filterAmount !== undefined) out.filterAmount = from.filterAmount
+    if (from.filterSource) out.filterSource = from.filterSource
   }
+  if (from.flipX) out.flipX = true
   if (from.adjust) out.adjust = from.adjust
   return out
 }

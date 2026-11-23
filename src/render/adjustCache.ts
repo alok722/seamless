@@ -1,36 +1,53 @@
 import type { PhotoItem } from '../model/types'
 import { adjustKey, adjustPixels } from './adjust'
-import { sizeOf, type ImageSource } from './assets'
+import type { ImageSource } from './assets'
 import { effectiveAdjust } from './filters'
 import { hashString } from './masks'
 
-const PER_SOURCE = 2
-const cache = new WeakMap<ImageSource, Map<string, HTMLCanvasElement>>()
+const MAX_PIXELS = 16_000_000
+const cache = new WeakMap<ImageSource, Map<string, { key: string; canvas: HTMLCanvasElement }>>()
 
-export function adjustedSource(img: ImageSource, item: Pick<PhotoItem, 'id' | 'filter' | 'filterAmount' | 'adjust'>): ImageSource {
+export interface SourceRect {
+  sx: number
+  sy: number
+  sw: number
+  sh: number
+}
+
+export function adjustResolution(scale: number): number {
+  return Math.min(1, 2 ** Math.ceil(Math.log2(Math.max(scale, 1 / 64))))
+}
+
+export function adjustedPatch(
+  img: ImageSource,
+  item: Pick<PhotoItem, 'id' | 'photoId' | 'filter' | 'filterAmount' | 'adjust'>,
+  src: SourceRect,
+  w: number,
+  h: number,
+  res: number,
+): HTMLCanvasElement | null {
   const { adjust, mono } = effectiveAdjust(item)
   const base = adjustKey(adjust, mono)
-  if (!base) return img
-  const seed = adjust.grain > 0 ? hashString(item.id) : 0
-  const key = `${base}|${seed}`
+  if (!base) return null
+  const fit = Math.min(res, Math.sqrt(MAX_PIXELS / Math.max(1, w * h)))
+  const pw = Math.max(1, Math.round(w * fit))
+  const ph = Math.max(1, Math.round(h * fit))
+  const seed = adjust.grain > 0 ? hashString(item.photoId ?? item.id) : 0
+  const key = [base, seed, pw, ph, src.sx.toFixed(2), src.sy.toFixed(2), src.sw.toFixed(2), src.sh.toFixed(2)].join('|')
   let entries = cache.get(img)
   if (!entries) cache.set(img, (entries = new Map()))
-  const hit = entries.get(key)
-  if (hit) {
-    entries.delete(key)
-    entries.set(key, hit)
-    return hit
-  }
-  const { width, height } = sizeOf(img)
-  const canvas = document.createElement('canvas')
-  canvas.width = Math.max(1, width)
-  canvas.height = Math.max(1, height)
-  const ctx = canvas.getContext('2d', { willReadFrequently: true, colorSpace: 'srgb' })!
-  ctx.drawImage(img, 0, 0)
-  const data = ctx.getImageData(0, 0, canvas.width, canvas.height)
-  adjustPixels(data.data, canvas.width, canvas.height, adjust, mono, seed)
+  const slot = `${item.id}@${res}`
+  const hit = entries.get(slot)
+  if (hit?.key === key) return hit.canvas
+  const canvas = hit?.canvas ?? document.createElement('canvas')
+  canvas.width = pw
+  canvas.height = ph
+  const ctx = canvas.getContext('2d', { willReadFrequently: true, colorSpace: 'srgb' })
+  if (!ctx) return null
+  ctx.drawImage(img, src.sx, src.sy, src.sw, src.sh, 0, 0, pw, ph)
+  const data = ctx.getImageData(0, 0, pw, ph)
+  adjustPixels(data.data, pw, ph, { ...adjust, grain: adjust.grain * fit, sharpen: adjust.sharpen * fit }, mono, seed)
   ctx.putImageData(data, 0, 0)
-  while (entries.size >= PER_SOURCE) entries.delete(entries.keys().next().value!)
-  entries.set(key, canvas)
+  entries.set(slot, { key, canvas })
   return canvas
 }

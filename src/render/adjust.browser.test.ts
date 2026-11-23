@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { item } from '../model/testHelpers'
 import type { PhotoItem } from '../model/types'
-import { adjustedSource } from './adjustCache'
+import { adjustedPatch } from './adjustCache'
 import { assetsOf } from './assets'
 import { drawItem } from './draw'
 
@@ -86,17 +86,30 @@ test('scale 1 and scale 0.5 agree at the same relative points', () => {
   }
 })
 
-test('the cache reuses canvases and keeps two keys per source', () => {
-  const img = source()
-  const base = item({ photoId: 'p' })
-  expect(adjustedSource(img, base)).toBe(img)
-  const a = adjustedSource(img, { ...base, filter: 'warm' })
-  expect(a).not.toBe(img)
-  expect(adjustedSource(img, { ...base, filter: 'warm' })).toBe(a)
-  const b = adjustedSource(img, { ...base, filter: 'cool' })
-  expect(adjustedSource(img, { ...base, filter: 'warm' })).toBe(a)
-  expect(adjustedSource(img, { ...base, filter: 'cool' })).toBe(b)
-  adjustedSource(img, { ...base, filter: 'vivid' })
-  expect(adjustedSource(img, { ...base, filter: 'cool' })).toBe(b)
-  expect(adjustedSource(img, { ...base, filter: 'warm' })).not.toBe(a)
+function scaled(src: HTMLCanvasElement, k: number) {
+  const c = document.createElement('canvas')
+  c.width = src.width * k
+  c.height = src.height * k
+  c.getContext('2d')!.drawImage(src, 0, 0, c.width, c.height)
+  return c
+}
+
+test('grain and sharpen look the same from a preview and from a large original', () => {
+  const preview = source(400, 300)
+  const original = scaled(preview, 4)
+  const it = item({ photoId: 'p', width: 400, height: 300, filter: 'film', adjust: { grain: 80, sharpen: 60 } })
+  const a = render(it, preview)
+  const b = render(it, original)
+  let worst = 0
+  for (let y = 20; y < 280; y += 37) for (let x = 20; x < 380; x += 41) for (let k = 0; k < 3; k++) worst = Math.max(worst, Math.abs(px(a, x, y)[k] - px(b, x, y)[k]))
+  expect(worst).toBeLessThanOrEqual(8)
+})
+
+test('the adjusted patch is sized to the drawn output, not the source', () => {
+  const original = scaled(source(400, 300), 4)
+  const it = item({ photoId: 'p', width: 400, height: 300, filter: 'warm' })
+  const patch = adjustedPatch(original, it, { sx: 0, sy: 0, sw: 1600, sh: 1200 }, 400, 300, 0.5)
+  expect(patch && [patch.width, patch.height]).toEqual([200, 150])
+  expect(adjustedPatch(original, it, { sx: 0, sy: 0, sw: 1600, sh: 1200 }, 400, 300, 0.5)).toBe(patch)
+  expect(adjustedPatch(original, item({ photoId: 'p', width: 400, height: 300 }), { sx: 0, sy: 0, sw: 1600, sh: 1200 }, 400, 300, 0.5)).toBeNull()
 })

@@ -370,3 +370,11 @@ test('crop on a framed photo pans the visible photo at cursor speed', () => {
   const k = sh / ih
   expect((s.getState().doc.items[0] as { crop: { focusX: number } }).crop.focusX).toBeCloseTo(0.5 - (30 * k) / 400, 5)
 })
+
+test('swapPhotos swaps flip and filter source with the photo', () => {
+  const s = createEditorStore({ ...createProject(), items: [item({ id: 'a', photoId: 'p', flipX: true, filter: 'none', filterSource: 'user' }), item({ id: 'b', photoId: 'q' })] })
+  s.getState().swapPhotos('a', 'b')
+  expect(s.getState().doc.items[1]).toMatchObject({ photoId: 'p', flipX: true, filterSource: 'user' })
+  expect(s.getState().doc.items[0]).toMatchObject({ photoId: 'q' })
+  expect((s.getState().doc.items[0] as { flipX?: boolean }).flipX).toBeFalsy()
+})
