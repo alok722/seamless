@@ -32,7 +32,21 @@ export type Mask =
   | { kind: 'torn'; seed: number; edges: Edge[] }
   | { kind: 'path'; d: string }
 
-export type FrameStyle = 'none' | 'print' | 'polaroid' | 'keyline' | 'line' | 'film' | 'filmstrip'
+export type FrameStyle =
+  | 'none'
+  | 'print'
+  | 'polaroid'
+  | 'keyline'
+  | 'line'
+  | 'film'
+  | 'filmstrip'
+  | 'tape'
+  | 'matte'
+  | 'stamp'
+  | 'negative'
+  | 'corners'
+  | 'card'
+  | 'instant'
 
 export interface PhotoShadow {
   color: string

@@ -1,5 +1,5 @@
 import { coverSourceRect } from '../model/geometry'
-import type { Item, PhotoItem, ProjectDoc, ShapeItem, StickerItem, TextItem } from '../model/types'
+import type { FrameStyle, Item, PhotoItem, ProjectDoc, ShapeItem, StickerItem, TextItem } from '../model/types'
 import { frameInsets, hashString, maskPath, roughEdge, type Insets } from './masks'
 import { drawPattern } from './patterns'
 import { layoutText, pillPadding } from '../text/layout'
@@ -56,29 +56,42 @@ const FILM = '#141210'
 const FILM_MARK = '#d98a3a'
 const KEYLINE = '#1c1c1c'
 const HOLE = '#f2efe9'
+const NEGATIVE = '#c8651f'
+const NEGATIVE_HOLE = '#f7ead6'
+const MOUNT = '#26221f'
+const WASHI = ['rgba(229, 160, 132, 0.86)', 'rgba(132, 180, 164, 0.86)', 'rgba(224, 184, 98, 0.86)', 'rgba(160, 150, 210, 0.86)']
+const PAPER_FRAMES: ReadonlySet<FrameStyle> = new Set(['print', 'polaroid', 'keyline', 'film', 'filmstrip', 'matte', 'stamp', 'negative', 'card', 'instant'])
+
+export function isPaperFrame(frame: FrameStyle): boolean {
+  return PAPER_FRAMES.has(frame)
+}
 
 function transformScale(ctx: Ctx): number {
   const m = ctx.getTransform()
   return Math.hypot(m.a, m.b)
 }
 
+function drawSprockets(ctx: Ctx, w: number, h: number, vertical: boolean, band: number, fill: string, size: number) {
+  const hole = band * size
+  const pitch = hole * 1.9
+  const length = vertical ? h : w
+  ctx.fillStyle = fill
+  for (let t = pitch * 0.6; t < length - hole; t += pitch)
+    for (const side of [band / 2, (vertical ? w : h) - band / 2]) {
+      ctx.beginPath()
+      if (vertical) ctx.roundRect(side - hole / 2, t, hole, hole * 0.72, hole * 0.15)
+      else ctx.roundRect(t, side - hole / 2, hole * 0.72, hole, hole * 0.15)
+      ctx.fill()
+    }
+}
+
 function drawFilmDetails(ctx: Ctx, item: PhotoItem, ins: Insets) {
   const { width: w, height: h } = item
   const m = Math.min(w, h)
-  if (item.frame === 'filmstrip') {
-    const vertical = h >= w
-    const band = vertical ? ins.l : ins.t
-    const hole = band * 0.38
-    const pitch = hole * 1.9
-    const length = vertical ? h : w
-    ctx.fillStyle = HOLE
-    for (let t = pitch * 0.6; t < length - hole; t += pitch)
-      for (const side of [band / 2, (vertical ? w : h) - band / 2]) {
-        ctx.beginPath()
-        if (vertical) ctx.roundRect(side - hole / 2, t, hole, hole * 0.72, hole * 0.15)
-        else ctx.roundRect(t, side - hole / 2, hole * 0.72, hole, hole * 0.15)
-        ctx.fill()
-      }
+  if (item.frame === 'filmstrip' || item.frame === 'negative') {
+    const negative = item.frame === 'negative'
+    const vertical = negative ? h > w : h >= w
+    drawSprockets(ctx, w, h, vertical, vertical ? ins.l : ins.t, negative ? NEGATIVE_HOLE : HOLE, negative ? 0.34 : 0.38)
     return
   }
   const n = (hashString(item.id) % 36) + 1
@@ -89,23 +102,117 @@ function drawFilmDetails(ctx: Ctx, item: PhotoItem, ins: Insets) {
   ctx.fillText(`${n}  ▸ ${n}A`, ins.l + m * 0.04, h - ins.b / 2)
 }
 
+function stampPath(w: number, h: number, r: number): Path2D {
+  const p = new Path2D()
+  const pts: [number, number][] = [
+    [0, 0],
+    [w, 0],
+    [w, h],
+    [0, h],
+  ]
+  p.moveTo(0, 0)
+  pts.forEach(([x0, y0], i) => {
+    const [x1, y1] = pts[(i + 1) % 4]
+    const len = Math.hypot(x1 - x0, y1 - y0)
+    const dx = (x1 - x0) / len
+    const dy = (y1 - y0) / len
+    const a = Math.atan2(dy, dx)
+    const n = Math.max(2, Math.round(len / (3.2 * r)))
+    for (let k = 0; k < n; k++) {
+      const t = ((k + 0.5) * len) / n
+      p.lineTo(x0 + dx * (t - r), y0 + dy * (t - r))
+      p.arc(x0 + dx * t, y0 + dy * t, r, a + Math.PI, a, true)
+    }
+    p.lineTo(x1, y1)
+  })
+  p.closePath()
+  return p
+}
+
+function outerPath(item: PhotoItem, w: number, h: number): Path2D {
+  const m = Math.min(w, h)
+  if (item.frame === 'stamp') return stampPath(w, h, Math.max(1.5, 0.022 * m))
+  if (item.frame === 'card') return maskPath({ kind: 'rect' }, w, h, Math.max(0.06 * m, Math.min(item.cornerRadius, 0.12 * m)))
+  return maskPath({ kind: 'rect' }, w, h, Math.min(item.cornerRadius, 0.04 * Math.min(w, h)))
+}
+
+function innerRadius(item: PhotoItem, m: number): number {
+  if (item.frame === 'card') return Math.max(item.cornerRadius / 2, 0.03 * m)
+  if (item.frame === 'negative') return Math.max(item.cornerRadius / 2, 0.012 * m)
+  return item.cornerRadius / 2
+}
+
+function drawTape(ctx: Ctx, item: PhotoItem, ins: Insets) {
+  const m = Math.min(item.width, item.height)
+  const len = 0.26 * m
+  const thick = 0.1 * m
+  const d = 0.03 * m
+  const zig = thick / 6
+  const pick = hashString(item.id)
+  const strip = new Path2D()
+  strip.moveTo(-len / 2, -thick / 2)
+  strip.lineTo(len / 2, -thick / 2)
+  for (let i = 1; i <= 6; i++) strip.lineTo(len / 2 - (i % 2 ? zig : 0), -thick / 2 + (i * thick) / 6)
+  strip.lineTo(-len / 2, thick / 2)
+  for (let i = 5; i >= 0; i--) strip.lineTo(-len / 2 + (i % 2 ? zig : 0), -thick / 2 + (i * thick) / 6)
+  strip.closePath()
+  for (const [x, y, rot, k] of [
+    [ins.l + d, ins.t + d, -45, 0],
+    [item.width - ins.r - d, ins.t + d, 45, 1],
+  ] as const) {
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.rotate((rot * Math.PI) / 180)
+    ctx.fillStyle = WASHI[(pick + k) % WASHI.length]
+    ctx.fill(strip)
+    ctx.clip(strip)
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.34)'
+    for (let sx = -len / 2; sx < len / 2; sx += thick * 0.42) ctx.fillRect(sx, -thick / 2, thick * 0.16, thick)
+    ctx.restore()
+  }
+}
+
+function drawCorners(ctx: Ctx, item: PhotoItem, ins: Insets) {
+  const { width: w, height: h } = item
+  const c = 0.14 * Math.min(w, h)
+  ctx.fillStyle = MOUNT
+  for (const [x, y, sx, sy] of [
+    [0, 0, 1, 1],
+    [w, 0, -1, 1],
+    [0, h, 1, -1],
+    [w, h, -1, -1],
+  ] as const) {
+    const e = sx > 0 ? ins.l : ins.r
+    const f = sy > 0 ? ins.t : ins.b
+    ctx.beginPath()
+    ctx.moveTo(x, y)
+    ctx.lineTo(x + sx * (e + c), y)
+    ctx.lineTo(x, y + sy * (f + c))
+    ctx.closePath()
+    ctx.fill()
+  }
+}
+
 export function drawPhoto(ctx: Ctx, item: PhotoItem, img: ImageSource | undefined): void {
   const { width: w, height: h } = item
   if (w <= 0 || h <= 0) return
-  const framed = item.frame !== 'none' && item.frame !== 'line'
+  const m = Math.min(w, h)
+  const framed = isPaperFrame(item.frame)
   const film = item.frame === 'film' || item.frame === 'filmstrip'
   const ins = frameInsets(item.frame, w, h)
   const iw = Math.max(1, w - ins.l - ins.r)
   const ih = Math.max(1, h - ins.t - ins.b)
-  const outer = framed ? maskPath({ kind: 'rect' }, w, h, Math.min(item.cornerRadius, 0.04 * Math.min(w, h))) : maskPath(item.mask, w, h, item.cornerRadius)
-  const inner = framed ? (item.frame === 'film' ? roughEdge(hashString(item.id), iw, ih) : maskPath(item.mask, iw, ih, item.cornerRadius / 2)) : outer
-  const paper = film ? FILM : item.borderColor
-  if (item.shadow && (img || framed)) {
+  const inner = framed ? (item.frame === 'film' ? roughEdge(hashString(item.id), iw, ih) : maskPath(item.mask, iw, ih, innerRadius(item, m))) : maskPath(item.mask, iw, ih, item.cornerRadius)
+  const outer = framed ? outerPath(item, w, h) : new Path2D()
+  if (!framed) outer.addPath(inner, new DOMMatrix().translate(ins.l, ins.t))
+  const paper = film ? FILM : item.frame === 'negative' ? NEGATIVE : item.borderColor
+  const shadow = item.shadow ?? (item.frame === 'card' ? { color: 'rgba(24, 20, 16, 0.24)', blur: 0.06 * m, offsetY: 0.02 * m } : null)
+  if (shadow && (img || framed)) {
     const k = transformScale(ctx)
     ctx.save()
-    ctx.shadowColor = item.shadow.color
-    ctx.shadowBlur = item.shadow.blur * k
-    ctx.shadowOffsetY = item.shadow.offsetY * k
+    ctx.shadowColor = shadow.color
+    ctx.shadowBlur = shadow.blur * k
+    ctx.shadowOffsetY = shadow.offsetY * k
     const outside = new Path2D()
     outside.rect(-w * 4, -h * 4, w * 9, h * 9)
     outside.addPath(outer)
@@ -117,7 +224,7 @@ export function drawPhoto(ctx: Ctx, item: PhotoItem, img: ImageSource | undefine
   if (framed) {
     ctx.fillStyle = paper
     ctx.fill(outer)
-    if (film) drawFilmDetails(ctx, item, ins)
+    if (film || item.frame === 'negative') drawFilmDetails(ctx, item, ins)
   }
   ctx.save()
   ctx.translate(ins.l, ins.t)
@@ -159,7 +266,21 @@ export function drawPhoto(ctx: Ctx, item: PhotoItem, img: ImageSource | undefine
     ctx.strokeStyle = KEYLINE
     ctx.stroke(inner)
   }
+  if (item.frame === 'matte') {
+    const gap = 0.025 * m
+    ctx.lineWidth = Math.max(1, 0.004 * m)
+    ctx.strokeStyle = 'rgba(40, 34, 28, 0.42)'
+    ctx.translate(-gap, -gap)
+    ctx.stroke(maskPath(item.mask, iw + 2 * gap, ih + 2 * gap, item.cornerRadius > 0 ? item.cornerRadius / 2 + gap : 0))
+  }
+  if (item.frame === 'instant') {
+    ctx.lineWidth = Math.max(1, 0.004 * m)
+    ctx.strokeStyle = 'rgba(30, 26, 22, 0.16)'
+    ctx.stroke(inner)
+  }
   ctx.restore()
+  if (item.frame === 'tape') drawTape(ctx, item, ins)
+  if (item.frame === 'corners') drawCorners(ctx, item, ins)
   if (item.frame === 'line') {
     const lw = Math.max(2, 0.008 * Math.min(w, h))
     ctx.save()

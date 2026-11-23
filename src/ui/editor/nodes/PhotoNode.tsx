@@ -2,8 +2,8 @@ import type Konva from 'konva'
 import { memo } from 'react'
 import { Shape } from 'react-konva'
 import type { PhotoItem } from '../../../model/types'
-import { drawPhoto } from '../../../render/draw'
-import { maskPath } from '../../../render/masks'
+import { drawPhoto, isPaperFrame } from '../../../render/draw'
+import { maskPath, photoBox } from '../../../render/masks'
 
 export interface PhotoNodeHandlers {
   onSelect(id: string, additive: boolean): void
@@ -17,20 +17,24 @@ const PLACEHOLDER_FILL = 'rgba(120, 120, 132, 0.2)'
 const PLACEHOLDER_MARK = 'rgba(70, 70, 80, 0.6)'
 
 function drawPlaceholder(ctx: CanvasRenderingContext2D, item: PhotoItem) {
-  const { width: w, height: h } = item
+  const { x, y, width: w, height: h } = photoBox(item)
+  ctx.save()
+  ctx.translate(x, y)
   ctx.fillStyle = PLACEHOLDER_FILL
-  ctx.fill(maskPath(item.mask, w, h, item.cornerRadius))
-  if (item.photoId) return
-  const s = Math.min(w, h, 240) * 0.18
-  ctx.beginPath()
-  ctx.moveTo(w / 2 - s, h / 2)
-  ctx.lineTo(w / 2 + s, h / 2)
-  ctx.moveTo(w / 2, h / 2 - s)
-  ctx.lineTo(w / 2, h / 2 + s)
-  ctx.lineWidth = Math.max(2, s / 6)
-  ctx.lineCap = 'round'
-  ctx.strokeStyle = PLACEHOLDER_MARK
-  ctx.stroke()
+  ctx.fill(maskPath(item.mask, w, h, isPaperFrame(item.frame) ? item.cornerRadius / 2 : item.cornerRadius))
+  if (!item.photoId) {
+    const s = Math.min(w, h, 240) * 0.18
+    ctx.beginPath()
+    ctx.moveTo(w / 2 - s, h / 2)
+    ctx.lineTo(w / 2 + s, h / 2)
+    ctx.moveTo(w / 2, h / 2 - s)
+    ctx.lineTo(w / 2, h / 2 + s)
+    ctx.lineWidth = Math.max(2, s / 6)
+    ctx.lineCap = 'round'
+    ctx.strokeStyle = PLACEHOLDER_MARK
+    ctx.stroke()
+  }
+  ctx.restore()
 }
 
 export const PhotoNode = memo(function PhotoNode({
@@ -64,8 +68,8 @@ export const PhotoNode = memo(function PhotoNode({
       sceneFunc={(context, shape) => {
         const ctx = context._context
         const live = { ...item, width: shape.width(), height: shape.height() }
-        if (!image) drawPlaceholder(ctx, live)
         drawPhoto(ctx, live, image)
+        if (!image) drawPlaceholder(ctx, live)
       }}
       hitFunc={(context, shape) => {
         context.beginPath()
