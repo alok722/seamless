@@ -9,7 +9,10 @@ import { blurredCover } from '../../render/assets'
 import type { PhotoRecord } from '../../model/types'
 import { contentBounds, PHOTO_DRAG_TYPE, useEditor, useEditorContext, useViewport } from './editorContext'
 import { BackgroundNode } from './nodes/BackgroundNode'
-import { PhotoNode, type PhotoNodeHandlers } from './nodes/PhotoNode'
+import { PhotoNode } from './nodes/PhotoNode'
+import { TextNode, type TextNodeHandlers } from './nodes/TextNode'
+import { TextEditOverlay } from './TextEditOverlay'
+import { scaleTextStyle } from '../../text/style'
 import { CROP_OVERLAY, CropOverlay } from './CropOverlay'
 import { SlideGuides } from './SlideGuides'
 import { useThemeColors } from '../useThemeColors'
@@ -37,6 +40,9 @@ function useSpaceHeld() {
   return held
 }
 
+const ALL_ANCHORS = ['top-left', 'top-center', 'top-right', 'middle-right', 'middle-left', 'bottom-left', 'bottom-center', 'bottom-right']
+const TEXT_ANCHORS = ['top-left', 'top-right', 'bottom-left', 'bottom-right', 'middle-left', 'middle-right']
+
 export function CanvasView() {
   const { store, viewport, photos, images, addFiles, pickPhotoFor } = useEditorContext()
   const colors = useThemeColors()
@@ -48,6 +54,9 @@ export function CanvasView() {
   const stageRef = useRef<Konva.Stage>(null)
   const trRef = useRef<Konva.Transformer>(null)
   const spaceHeld = useSpaceHeld()
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const editingItem = editingId ? doc.items.find((i) => i.id === editingId) : undefined
+  const textOnly = selectedIds.length > 0 && selectedIds.every((id) => doc.items.find((i) => i.id === id)?.kind === 'text')
   const { width, height } = canvasSize(doc)
   const cropItem = cropId ? doc.items.find((i) => i.id === cropId) : undefined
   const cropImageNode = cropItem?.kind === 'photo' && cropItem.photoId ? images.get(cropItem.photoId) : undefined
@@ -75,19 +84,30 @@ export function CanvasView() {
     const tr = trRef.current
     const stage = stageRef.current
     if (!tr || !stage) return
-    const wanted = new Set(cropId ? [] : selectedIds)
+    const wanted = new Set(cropId ? [] : selectedIds.filter((id) => id !== editingId))
     const nodes = stage.find((n: Konva.Node) => n.name() === 'item' && wanted.has(n.id()))
     tr.nodes(nodes)
     tr.getLayer()?.batchDraw()
-  }, [selectedIds, doc.items, images, cropId])
+  }, [selectedIds, doc.items, images, cropId, editingId])
 
-  const handlers: PhotoNodeHandlers = useMemo(
+  useEffect(() => {
+    const redraw = () => stageRef.current?.batchDraw()
+    document.fonts.addEventListener('loadingdone', redraw)
+    return () => document.fonts.removeEventListener('loadingdone', redraw)
+  }, [])
+
+  const handlers: TextNodeHandlers = useMemo(
     () => ({
       onSelect: (id) => {
         if (!store.getState().selectedIds.includes(id)) store.getState().select([id])
       },
       onDoubleClick: (id) => {
         const it = store.getState().doc.items.find((i) => i.id === id)
+        if (it?.kind === 'text') {
+          store.getState().select([id])
+          setEditingId(id)
+          return
+        }
         if (it?.kind !== 'photo') return
         if (it.photoId) store.getState().setCropId(id)
         else pickPhotoFor(id)
@@ -119,6 +139,24 @@ export function CanvasView() {
           it.rotation = node.rotation()
         })
         store.getState().endGesture()
+      },
+      onTextScaleEnd: (id, node, k) => {
+        const w = node.width() * k
+        const h = node.height() * k
+        const cx = node.x()
+        const cy = node.y()
+        node.scale({ x: 1, y: 1 })
+        const st = store.getState()
+        st.updateGesture((d) => {
+          const it = d.items.find((i) => i.id === id)
+          if (it?.kind !== 'text') return
+          it.style = scaleTextStyle(it.style, k)
+          it.width = w
+          it.x = cx - w / 2
+          it.y = cy - h / 2
+          it.rotation = node.rotation()
+        })
+        st.endGesture()
       },
     }),
     [store, pickPhotoFor],
@@ -204,16 +242,25 @@ export function CanvasView() {
           <BackgroundNode doc={doc} width={width} height={height} background={bgCanvas} />
           <Rect name="canvas-bg" x={0} y={0} width={width} height={height} fill="transparent" />
           {doc.items.map((it) =>
-            it.kind !== 'photo' ? null : (
-            <PhotoNode
-              key={it.id}
-              item={it}
-              image={it.photoId ? images.get(it.photoId) : undefined}
-              parked={isParked(it, width)}
-              draggable={!spaceHeld && cropId !== it.id}
-              handlers={handlers}
-            />
-            ),
+            it.kind === 'photo' ? (
+              <PhotoNode
+                key={it.id}
+                item={it}
+                image={it.photoId ? images.get(it.photoId) : undefined}
+                parked={isParked(it, width)}
+                draggable={!spaceHeld && cropId !== it.id}
+                handlers={handlers}
+              />
+            ) : it.kind === 'text' ? (
+              <TextNode
+                key={it.id}
+                item={it}
+                parked={isParked(it, width)}
+                editing={editingId === it.id}
+                draggable={!spaceHeld && editingId !== it.id}
+                handlers={handlers}
+              />
+            ) : null,
           )}
         </Layer>
         <Layer listening={false}>
@@ -231,10 +278,14 @@ export function CanvasView() {
             anchorSize={9}
             borderStroke={colors.accent}
             anchorStroke={colors.accent}
+            enabledAnchors={textOnly ? TEXT_ANCHORS : ALL_ANCHORS}
             boundBoxFunc={(oldBox, box) => (Math.abs(box.width) < 10 || Math.abs(box.height) < 10 ? oldBox : box)}
           />
         </Layer>
       </Stage>
+      {editingItem?.kind === 'text' && (
+        <TextEditOverlay key={editingItem.id} item={editingItem} view={vp} onDone={() => setEditingId(null)} />
+      )}
     </div>
   )
 }

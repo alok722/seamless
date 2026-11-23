@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import { canvasSize } from './formats'
 import { isParked } from './geometry'
 import { createProject, newPhotoItem, resizeProject, stripLayout, suggestSlides } from './project'
-import { item, p } from './testHelpers'
+import { item, p, textItem } from './testHelpers'
 
 test('createProject defaults', () => {
   const d = createProject()
@@ -78,4 +78,13 @@ test('non-finite slide count falls back to 1', () => {
 test('newPhotoItem with zero-height photo stays finite', () => {
   const it = newPhotoItem({ id: 'a', width: 100, height: 0 }, { x: 0, y: 0 }, 1350)
   expect([it.width, it.height].every(Number.isFinite)).toBe(true)
+})
+
+test('format change scales text size with the layout', () => {
+  const doc = { ...createProject({ format: 'portrait', slides: 2 }), items: [textItem({ width: 800, style: { fontSize: 100, letterSpacing: 10 } })] }
+  const next = resizeProject(doc, { format: 'square' })
+  const t = next.items[0]
+  expect(t.kind === 'text' && t.style.fontSize).toBeCloseTo(80, 5)
+  expect(t.kind === 'text' && t.style.letterSpacing).toBeCloseTo(8, 5)
+  expect(t.width).toBeCloseTo(640, 5)
 })

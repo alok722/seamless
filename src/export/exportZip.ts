@@ -4,6 +4,7 @@ import { isParked, itemsOnSlide } from '../model/geometry'
 import type { ProjectDoc } from '../model/types'
 import { assetsOf, blurredCover } from '../render/assets'
 import { renderSlide, type ImageSource } from '../render/renderSlide'
+import { ensureFonts } from '../text/fonts'
 
 export interface ExportOptions {
   type: 'jpeg' | 'png'
@@ -62,6 +63,7 @@ export async function exportZip(
   const ext = opts.type === 'jpeg' ? 'jpg' : 'png'
   const files: Record<string, Uint8Array> = {}
   const cache = new Map<string, ImageBitmap>()
+  await ensureFonts(doc)
   const background = await loadBackground(doc, loadImage, width, height)
   try {
     for (let i = 0; i < doc.slides; i++) {

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { createProject } from '../model/project'
-import { item } from '../model/testHelpers'
+import { item, textItem } from '../model/testHelpers'
 import { createEditorStore } from './editorStore'
 import { storeWith1Item, storeWithItemAt, storeWithItems } from './testHelpers'
 
@@ -279,4 +279,42 @@ test('applyTemplate is one undo step', async () => {
   expect(s.getState().doc.items.filter((i) => i.kind === 'photo').map((i) => (i.kind === 'photo' ? i.photoId : null))).toEqual(['p1', 'p2', null, null])
   s.getState().undo()
   expect(s.getState().doc.items).toEqual(before.items)
+})
+
+const measureText = (it: { text: string; width: number; style: { fontSize: number } }) => Math.ceil((it.text.length * it.style.fontSize) / it.width) * it.style.fontSize
+
+test('addText selects the new text and measures its height', () => {
+  const s = createEditorStore(createProject(), { measureText })
+  s.getState().addText(textItem({ id: 't', text: 'abcdefghij', width: 200, height: 1, style: { fontSize: 40 } }))
+  expect(s.getState().selectedIds).toEqual(['t'])
+  expect(s.getState().doc.items[0].height).toBe(80)
+})
+
+test('updateText re-measures and is one undo step', () => {
+  const s = createEditorStore(createProject(), { measureText })
+  s.getState().addText(textItem({ id: 't', text: 'ab', width: 200, style: { fontSize: 40 } }))
+  s.getState().updateText('t', { text: 'abcdefghijkl', style: { fontSize: 50 } })
+  const t = s.getState().doc.items[0]
+  expect(t.kind === 'text' && t.text).toBe('abcdefghijkl')
+  expect(t.height).toBe(150)
+  s.getState().undo()
+  expect(s.getState().doc.items[0].height).toBe(40)
+})
+
+test('any style edit re-measures text height', () => {
+  const s = createEditorStore(createProject(), { measureText })
+  s.getState().addText(textItem({ id: 't', text: 'abcd', width: 200, style: { fontSize: 40 } }))
+  s.getState().beginGesture()
+  s.getState().updateGesture((d) => {
+    const t = d.items[0]
+    if (t.kind === 'text') t.style.fontSize = 100
+  })
+  s.getState().endGesture()
+  expect(s.getState().doc.items[0].height).toBe(200)
+})
+
+test('without a measure function the stored height is kept', () => {
+  const s = createEditorStore(createProject())
+  s.getState().addText(textItem({ id: 't', height: 77 }))
+  expect(s.getState().doc.items[0].height).toBe(77)
 })

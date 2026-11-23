@@ -6,6 +6,7 @@ import { useEditor, useEditorContext } from './editorContext'
 import { ColorField } from './fields/ColorField'
 import { FillEmptyButton } from './FillEmptyButton'
 import { SliderField } from './fields/SliderField'
+import { TextProps } from './TextProps'
 
 function NumField({
   label,
@@ -69,6 +70,33 @@ function withPhoto(d: ProjectDoc, id: string, f: (it: PhotoItem) => void) {
   if (it?.kind === 'photo') f(it)
 }
 
+function Arrange({ id }: { id: string }) {
+  const { store } = useEditorContext()
+  const s = store.getState()
+  return (
+    <>
+      <h3>Arrange</h3>
+      <div className="btn-row">
+        <button className="btn" data-testid="layer-front" onClick={() => s.reorder(id, 'front')}>
+          To front
+        </button>
+        <button className="btn" data-testid="layer-forward" onClick={() => s.reorder(id, 'forward')}>
+          Forward
+        </button>
+        <button className="btn" data-testid="layer-backward" onClick={() => s.reorder(id, 'backward')}>
+          Backward
+        </button>
+        <button className="btn" data-testid="layer-back" onClick={() => s.reorder(id, 'back')}>
+          To back
+        </button>
+      </div>
+      <button className="btn btn--danger btn--block" data-testid="delete-item" onClick={() => s.removeSelected()}>
+        Delete
+      </button>
+    </>
+  )
+}
+
 function ItemProps({ item }: { item: PhotoItem }) {
   const { store, pickPhotoFor } = useEditorContext()
   const s = store.getState()
@@ -122,24 +150,7 @@ function ItemProps({ item }: { item: PhotoItem }) {
         value={item.opacity}
         mutate={(d, v) => withPhoto(d, item.id, (it) => (it.opacity = v))}
       />
-      <h3>Arrange</h3>
-      <div className="btn-row">
-        <button className="btn" data-testid="layer-front" onClick={() => s.reorder(item.id, 'front')}>
-          To front
-        </button>
-        <button className="btn" data-testid="layer-forward" onClick={() => s.reorder(item.id, 'forward')}>
-          Forward
-        </button>
-        <button className="btn" data-testid="layer-backward" onClick={() => s.reorder(item.id, 'backward')}>
-          Backward
-        </button>
-        <button className="btn" data-testid="layer-back" onClick={() => s.reorder(item.id, 'back')}>
-          To back
-        </button>
-      </div>
-      <button className="btn btn--danger btn--block" data-testid="delete-item" onClick={() => s.removeSelected()}>
-        Delete
-      </button>
+      <Arrange id={item.id} />
     </>
   )
 }
@@ -162,12 +173,25 @@ function ProjectProps() {
         <dt>Items</dt>
         <dd>{doc.items.length}</dd>
       </dl>
-      <p className="panel__hint">Select a photo to edit it. Hold Space and drag to pan, ⌘+scroll to zoom.</p>
+      <p className="panel__hint">Select a photo or text to edit it. Hold Space and drag to pan, ⌘+scroll to zoom.</p>
     </>
   )
 }
 
 export function PropertiesPanel() {
   const selected = useEditor((s) => (s.selectedIds.length === 1 ? s.doc.items.find((i) => i.id === s.selectedIds[0]) : undefined))
-  return <aside className="panel panel--right">{selected?.kind === 'photo' ? <ItemProps key={selected.id} item={selected} /> : <ProjectProps />}</aside>
+  return (
+    <aside className="panel panel--right">
+      {selected?.kind === 'photo' ? (
+        <ItemProps key={selected.id} item={selected} />
+      ) : selected?.kind === 'text' ? (
+        <>
+          <TextProps key={selected.id} item={selected} />
+          <Arrange id={selected.id} />
+        </>
+      ) : (
+        <ProjectProps />
+      )}
+    </aside>
+  )
 }

@@ -5,6 +5,21 @@ Third-party assets bundled with Seamless.
 | Asset | Licence | Source |
 |---|---|---|
 | Lucide icons (`lucide-react`) | ISC | https://lucide.dev |
+| Inter (`@fontsource/inter`) | OFL-1.1 | https://fontsource.org/fonts/inter |
+| Poppins (`@fontsource/poppins`) | OFL-1.1 | https://fontsource.org/fonts/poppins |
+| Montserrat (`@fontsource/montserrat`) | OFL-1.1 | https://fontsource.org/fonts/montserrat |
+| Oswald (`@fontsource/oswald`) | OFL-1.1 | https://fontsource.org/fonts/oswald |
+| Bebas Neue (`@fontsource/bebas-neue`) | OFL-1.1 | https://fontsource.org/fonts/bebas-neue |
+| Anton (`@fontsource/anton`) | OFL-1.1 | https://fontsource.org/fonts/anton |
+| Playfair Display (`@fontsource/playfair-display`) | OFL-1.1 | https://fontsource.org/fonts/playfair-display |
+| DM Serif Display (`@fontsource/dm-serif-display`) | OFL-1.1 | https://fontsource.org/fonts/dm-serif-display |
+| Lora (`@fontsource/lora`) | OFL-1.1 | https://fontsource.org/fonts/lora |
+| Abril Fatface (`@fontsource/abril-fatface`) | OFL-1.1 | https://fontsource.org/fonts/abril-fatface |
+| Caveat (`@fontsource/caveat`) | OFL-1.1 | https://fontsource.org/fonts/caveat |
+| Dancing Script (`@fontsource/dancing-script`) | OFL-1.1 | https://fontsource.org/fonts/dancing-script |
+| Permanent Marker (`@fontsource/permanent-marker`) | Apache-2.0 | https://fontsource.org/fonts/permanent-marker |
+| Pacifico (`@fontsource/pacifico`) | OFL-1.1 | https://fontsource.org/fonts/pacifico |
+| Space Mono (`@fontsource/space-mono`) | OFL-1.1 | https://fontsource.org/fonts/space-mono |
 
 ## Sample photos
 

@@ -3,7 +3,7 @@ import { createStore, type StoreApi } from 'zustand/vanilla'
 import { canvasSize } from '../model/formats'
 import { isParked, panCrop, readingOrder, zoomCrop } from '../model/geometry'
 import { resizeProject } from '../model/project'
-import type { Background, Format, Item, PhotoItem, ProjectDoc, StickerItem, TextItem } from '../model/types'
+import type { Background, Format, Item, PhotoItem, ProjectDoc, StickerItem, TextItem, TextStyle } from '../model/types'
 import { applyTemplate } from '../templates/apply'
 import type { TemplateOption } from '../templates/types'
 import { History } from './history'
@@ -22,6 +22,8 @@ export interface EditorState {
   swapPhotos(aId: string, bId: string): void
   fillEmpty(photoIds: string[]): void
   applyTemplate(option: TemplateOption, photoIds: (string | null)[]): void
+  addText(item: TextItem): void
+  updateText(id: string, patch: { text?: string; style?: Partial<TextStyle>; width?: number }): void
   commit(mutate: (d: ProjectDoc) => void): void
   beginGesture(): void
   updateGesture(mutate: (d: ProjectDoc) => void): void
@@ -45,13 +47,33 @@ export interface EditorState {
 
 export type EditorStore = StoreApi<EditorState>
 
-function touch(doc: ProjectDoc, mutate: (d: ProjectDoc) => void): ProjectDoc {
-  const next = produce(doc, mutate)
+export interface EditorOptions {
+  measureText?: (item: TextItem) => number
+}
+
+function remeasure(prev: ProjectDoc, next: ProjectDoc, measure: EditorOptions['measureText']): ProjectDoc {
+  if (!measure) return next
+  const before = new Map(prev.items.map((i) => [i.id, i]))
+  let changed = false
+  const items = next.items.map((it) => {
+    if (it.kind !== 'text') return it
+    const old = before.get(it.id)
+    if (old?.kind === 'text' && old.text === it.text && old.style === it.style && old.width === it.width) return it
+    const height = measure(it)
+    if (height === it.height) return it
+    changed = true
+    return { ...it, height }
+  })
+  return changed ? { ...next, items } : next
+}
+
+function touch(doc: ProjectDoc, mutate: (d: ProjectDoc) => void, measure?: EditorOptions['measureText']): ProjectDoc {
+  const next = remeasure(doc, produce(doc, mutate), measure)
   if (next === doc) return doc
   return { ...next, modifiedAt: Math.max(Date.now(), doc.modifiedAt + 1) }
 }
 
-export function createEditorStore(initial: ProjectDoc): EditorStore {
+export function createEditorStore(initial: ProjectDoc, options: EditorOptions = {}): EditorStore {
   const history = new History<ProjectDoc>(100)
   let gestureStart: ProjectDoc | null = null
 
@@ -147,6 +169,22 @@ export function createEditorStore(initial: ProjectDoc): EditorStore {
         set({ selectedIds: [], cropId: null })
       },
 
+      addText: (item) => {
+        get().commit((d) => {
+          d.items.push(item)
+        })
+        set({ selectedIds: [item.id], cropId: null })
+      },
+
+      updateText: (id, patch) =>
+        get().commit((d) => {
+          const t = d.items.find((i) => i.id === id)
+          if (t?.kind !== 'text') return
+          if (patch.text !== undefined) t.text = patch.text
+          if (patch.width !== undefined) t.width = patch.width
+          if (patch.style) Object.assign(t.style, patch.style)
+        }),
+
       fillEmpty: (photoIds) =>
         get().commit((d) => {
           const w = canvasSize(d).width
@@ -161,7 +199,7 @@ export function createEditorStore(initial: ProjectDoc): EditorStore {
 
       commit: (mutate) => {
         closeGesture()
-        replaceDoc(touch(get().doc, mutate))
+        replaceDoc(touch(get().doc, mutate, options.measureText))
       },
 
       beginGesture: () => {
@@ -171,7 +209,7 @@ export function createEditorStore(initial: ProjectDoc): EditorStore {
 
       updateGesture: (mutate) => {
         if (!gestureStart) gestureStart = get().doc
-        set({ doc: touch(get().doc, mutate) })
+        set({ doc: touch(get().doc, mutate, options.measureText) })
       },
 
       endGesture: closeGesture,

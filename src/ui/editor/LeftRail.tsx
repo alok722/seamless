@@ -1,10 +1,11 @@
-import { Images, LayoutTemplate, Palette } from 'lucide-react'
+import { Images, LayoutTemplate, Palette, Type } from 'lucide-react'
 
 export type PanelKey = 'templates' | 'photos' | 'text' | 'elements' | 'background'
 
 const ITEMS: { key: PanelKey; label: string; Icon: typeof Images }[] = [
   { key: 'templates', label: 'Templates', Icon: LayoutTemplate },
   { key: 'photos', label: 'Photos', Icon: Images },
+  { key: 'text', label: 'Text', Icon: Type },
   { key: 'background', label: 'Background', Icon: Palette },
 ]
 

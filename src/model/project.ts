@@ -1,3 +1,4 @@
+import { scaleTextStyle } from '../text/style'
 import { canvasSize, FORMATS, MAX_SLIDES } from './formats'
 import { isParked } from './geometry'
 import type { Format, Item, PhotoItem, ProjectDoc } from './types'
@@ -56,13 +57,16 @@ export function resizeProject(doc: ProjectDoc, change: { slides?: number; format
     next = {
       ...next,
       format: change.format,
-      items: next.items.map((it) => ({
-        ...it,
-        x: isParked(it, w) ? w + (it.x - w) * s : it.x * s + dx,
-        y: it.y * s + dy,
-        width: it.width * s,
-        height: it.height * s,
-      })),
+      items: next.items.map((it) => {
+        const moved = {
+          ...it,
+          x: isParked(it, w) ? w + (it.x - w) * s : it.x * s + dx,
+          y: it.y * s + dy,
+          width: it.width * s,
+          height: it.height * s,
+        }
+        return moved.kind === 'text' ? { ...moved, style: scaleTextStyle(moved.style, s) } : moved
+      }),
     }
   }
   return next

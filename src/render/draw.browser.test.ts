@@ -1,10 +1,12 @@
 import { expect, test } from 'vitest'
 import { createProject } from '../model/project'
-import { item } from '../model/testHelpers'
+import { unzipSync } from 'fflate'
+import { exportZip } from '../export/exportZip'
+import { item, textItem } from '../model/testHelpers'
 import type { ProjectDoc } from '../model/types'
 import { assetsOf, backgroundCanvas, blurredCover } from './assets'
 import { drawBackground, drawItem } from './draw'
-import { renderSlide } from './renderSlide'
+import { renderSlide, renderStrip } from './renderSlide'
 
 function solid(color: string, w = 100, h = 100) {
   const c = document.createElement('canvas')
@@ -96,4 +98,43 @@ test('photo background dim darkens it', () => {
   const { c, ctx } = surface(1080, 1350)
   drawBackground(ctx, d, assetsOf(new Map(), blurredCover(red, 1080, 1350, 0)), 1080, 1350)
   expect(Math.abs(px(c, 540, 675)[0] - 128)).toBeLessThanOrEqual(3)
+})
+
+async function pixels(blob: Blob) {
+  const bmp = await createImageBitmap(blob)
+  const { c, ctx } = surface(bmp.width, bmp.height)
+  ctx.drawImage(bmp, 0, 0)
+  return [...ctx.getImageData(0, 0, c.width, c.height).data]
+}
+
+test('export waits for fonts', async () => {
+  const doc: ProjectDoc = {
+    ...createProject({ slides: 1 }),
+    items: [textItem({ x: 100, y: 400, width: 880, height: 200, text: 'Pacifico waits', style: { fontFamily: 'Pacifico', fontSize: 120 } })],
+  }
+  const zip = await exportZip(doc, () => Promise.reject(new Error('no photos')), { type: 'png', quality: 1 })
+  const exported = unzipSync(new Uint8Array(await zip.arrayBuffer()))['01.png']
+  await document.fonts.load('400 64px "Pacifico"')
+  const reference = renderSlide(doc, assetsOf(new Map()), 0)
+  const ref = await new Promise<Blob>((r) => reference.toBlob((b) => r(b!), 'image/png'))
+  const a = await pixels(new Blob([exported as BlobPart], { type: 'image/png' }))
+  const b = await pixels(ref)
+  expect(a.length).toBe(b.length)
+  expect(a.filter((v, i) => v !== b[i]).length).toBe(0)
+})
+
+test('text across a cut lines up', () => {
+  const doc: ProjectDoc = {
+    ...createProject({ slides: 2 }),
+    items: [textItem({ x: 900, y: 500, width: 400, height: 200, text: 'ACROSS', style: { fontSize: 140, color: '#d01010' } })],
+  }
+  const assets = assetsOf(new Map())
+  const strip = renderStrip(doc, assets, 1350)
+  const column = (c: HTMLCanvasElement, x: number) => [...c.getContext('2d')!.getImageData(x, 0, 1, 1350).data]
+  const near = (a: number[], b: number[]) => a.every((v, i) => Math.abs(v - b[i]) <= 2)
+  const left = column(renderSlide(doc, assets, 0), 1079)
+  const right = column(renderSlide(doc, assets, 1), 0)
+  expect(left.some((v, i) => i % 4 === 1 && v < 200)).toBe(true)
+  expect(near(left, column(strip, 1079))).toBe(true)
+  expect(near(right, column(strip, 1080))).toBe(true)
 })

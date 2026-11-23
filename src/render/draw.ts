@@ -1,5 +1,6 @@
 import { coverSourceRect } from '../model/geometry'
-import type { Item, PhotoItem, ProjectDoc } from '../model/types'
+import type { Item, PhotoItem, ProjectDoc, TextItem } from '../model/types'
+import { layoutText, pillPadding } from '../text/layout'
 import { sizeOf, type Assets, type ImageSource } from './assets'
 
 type Ctx = CanvasRenderingContext2D
@@ -64,6 +65,49 @@ export function drawPhoto(ctx: Ctx, item: PhotoItem, img: ImageSource | undefine
   }
 }
 
+export function drawText(ctx: Ctx, item: TextItem): void {
+  const { style } = item
+  const pad = pillPadding(style)
+  if (style.pill) {
+    roundedRectPath(ctx, item.width, item.height, style.fontSize * 0.35)
+    ctx.fillStyle = style.pill.color
+    ctx.fill()
+  }
+  const { lines, lineHeightPx } = layoutText(ctx, item)
+  const m = ctx.getTransform()
+  const k = Math.hypot(m.a, m.b)
+  const x = style.align === 'left' ? pad : style.align === 'right' ? item.width - pad : item.width / 2
+  ctx.textAlign = style.align
+  ctx.textBaseline = 'middle'
+  ctx.fillStyle = style.color
+  ctx.lineJoin = 'round'
+  const shadowOn = () => {
+    if (!style.shadow) return
+    ctx.shadowColor = style.shadow.color
+    ctx.shadowBlur = style.shadow.blur * k
+    ctx.shadowOffsetX = style.shadow.offsetX * k
+    ctx.shadowOffsetY = style.shadow.offsetY * k
+  }
+  const shadowOff = () => {
+    ctx.shadowColor = 'transparent'
+    ctx.shadowBlur = 0
+    ctx.shadowOffsetX = 0
+    ctx.shadowOffsetY = 0
+  }
+  lines.forEach((line, i) => {
+    const y = pad + lineHeightPx * (i + 0.5)
+    shadowOn()
+    if (style.stroke && style.stroke.width > 0) {
+      ctx.strokeStyle = style.stroke.color
+      ctx.lineWidth = style.stroke.width
+      ctx.strokeText(line.text, x, y)
+      shadowOff()
+    }
+    ctx.fillText(line.text, x, y)
+    shadowOff()
+  })
+}
+
 export function drawItem(ctx: Ctx, item: Item, assets: Assets): void {
   ctx.save()
   ctx.translate(item.x + item.width / 2, item.y + item.height / 2)
@@ -71,5 +115,6 @@ export function drawItem(ctx: Ctx, item: Item, assets: Assets): void {
   ctx.translate(-item.width / 2, -item.height / 2)
   ctx.globalAlpha *= item.opacity
   if (item.kind === 'photo') drawPhoto(ctx, item, item.photoId ? assets.photos.get(item.photoId) : undefined)
+  else if (item.kind === 'text') drawText(ctx, item)
   ctx.restore()
 }

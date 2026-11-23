@@ -22,25 +22,29 @@ import { PhotosPanel } from './PhotosPanel'
 import { PreviewDialog } from './PreviewDialog'
 import { PropertiesPanel } from './PropertiesPanel'
 import { TemplatesPanel } from './TemplatesPanel'
+import { TextPanel } from './TextPanel'
+import { ensureFonts } from '../../text/fonts'
+import { measureTextHeight } from '../../text/layout'
 import { SlideControls } from './SlideControls'
 import { TopBar } from './TopBar'
 import { usePhotoImages } from './usePhotoImages'
 import { useShortcuts } from './useShortcuts'
 import { createViewportStore } from './viewportStore'
 
-const PANELS: PanelKey[] = ['templates', 'photos', 'background']
+const PANELS: PanelKey[] = ['templates', 'photos', 'text', 'background']
 
-function thumbnail(doc: ProjectDoc, images: Map<string, ImageBitmap>): Promise<Blob | null> {
+async function thumbnail(doc: ProjectDoc, images: Map<string, ImageBitmap>): Promise<Blob | null> {
   try {
+    await ensureFonts(doc)
     const canvas = renderStrip(doc, assetsOf(images, backgroundCanvas(doc, images)), 160)
-    return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.8))
+    return await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.8))
   } catch {
-    return Promise.resolve(null)
+    return null
   }
 }
 
 function EditorLoaded({ initialDoc, initialPhotos }: { initialDoc: ProjectDoc; initialPhotos: PhotoRecord[] }) {
-  const [store] = useState(() => createEditorStore(initialDoc))
+  const [store] = useState(() => createEditorStore(initialDoc, { measureText: measureTextHeight }))
   const [viewport] = useState(createViewportStore)
   const [photos, setPhotos] = useState(initialPhotos)
   const search = useSearch()
@@ -154,11 +158,12 @@ function EditorLoaded({ initialDoc, initialPhotos }: { initialDoc: ProjectDoc; i
   return (
     <EditorContext.Provider value={ctx}>
       <div className="editor">
-        <TopBar onExport={() => setExporting(true)} onPreview={() => setPreviewing(true)} inert={modal} />
+        <TopBar onExport={() => setExporting(true)} onPreview={() => void ensureFonts(store.getState().doc).then(() => setPreviewing(true))} inert={modal} />
         <div className="editor__body" inert={modal}>
           <LeftRail open={panel} onToggle={(k) => setPanel((p) => (p === k ? null : k))} />
           {panel === 'templates' && <TemplatesPanel />}
           {panel === 'photos' && <PhotosPanel />}
+          {panel === 'text' && <TextPanel />}
           {panel === 'background' && <BackgroundPanel />}
           <main className="editor__center">
             <CanvasView />
