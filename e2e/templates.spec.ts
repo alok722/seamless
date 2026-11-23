@@ -64,6 +64,23 @@ test('removed photos stay removed after reload', async ({ page }) => {
   await extra.hover()
   await extra.getByRole('button', { name: /Remove/ }).click()
   await expect(page.getByTestId('photo-thumb')).toHaveCount(10)
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          new Promise<number>((resolve) => {
+            const open = indexedDB.open('seamless')
+            open.onsuccess = () => {
+              const req = open.result.transaction('photos').objectStore('photos').getAll()
+              req.onsuccess = () => {
+                resolve((req.result as { hidden?: boolean }[]).filter((p) => p.hidden).length)
+                open.result.close()
+              }
+            }
+          }),
+      ),
+    )
+    .toBe(1)
   await page.reload()
   await expect(page.getByTestId('photo-thumb')).toHaveCount(10)
   await page.getByTestId('rail-templates').click()
@@ -150,4 +167,25 @@ test('template browser thumbnails use sample photos', async ({ page }) => {
       }),
     )
     .toBeGreaterThan(40)
+})
+
+test('look filter shows one theme and applying it sets its background and frames', async ({ page }) => {
+  await newProjectWith(page, ten)
+  await page.getByTestId('tpl-theme-film').click()
+  const ids = await page.locator('[data-testid^="tpl-"][data-testid*=":"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')!))
+  expect(ids.length).toBeGreaterThan(5)
+  expect(ids.every((id) => id.endsWith('@film'))).toBe(true)
+  await page.locator(`[data-testid="${ids[0]}"]`).click()
+  await expect.poll(async () => ((await state(page)).doc as unknown as { background: unknown }).background).toEqual({ kind: 'solid', color: '#0c0c0c' })
+  const frames = ((await state(page)).doc as unknown as { items: { kind: string; frame?: string }[] }).items.filter((i) => i.kind === 'photo').map((i) => i.frame)
+  expect(frames.every((f) => f === 'film')).toBe(true)
+})
+
+test('template page lists hundreds of looks and filters by theme', async ({ page }) => {
+  await page.goto('/templates')
+  await expect(page.locator('.tpl-count')).toHaveText(/^(\d{3,}) layouts/)
+  await page.getByTestId('tb-theme-soft-waves').click()
+  const ids = await page.locator('[data-testid^="tb-"][data-testid*="@"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')!))
+  expect(ids.length).toBeGreaterThan(5)
+  expect(ids.every((id) => id.endsWith('@soft-waves'))).toBe(true)
 })

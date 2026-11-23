@@ -9,6 +9,8 @@ import { templatePhotos } from '../../templates/apply'
 import { FAMILIES, listTemplates, templateById } from '../../templates/catalog'
 import type { SlotRect, Style } from '../../templates/types'
 import { TemplateThumb } from '../templates/TemplateThumb'
+import { ThemeChips } from '../templates/ThemeChips'
+import { matchesLook, type Look } from '../templates/themeFilter'
 import { useEditor, useEditorContext } from './editorContext'
 
 const THUMB_WIDTH = 260
@@ -81,6 +83,7 @@ export function TemplatesPanel() {
   const current = useEditor((s) => framesKey(s.doc))
   const ids = useSettled(liveIds, SETTLE_MS)
   const [filter, setFilter] = useState<Style | 'all'>('all')
+  const [look, setLook] = useState<Look>('all')
 
   const preview = useMemo(() => {
     const [background, templateBackground] = JSON.parse(backgroundKey)
@@ -90,7 +93,7 @@ export function TemplatesPanel() {
   const small = useMemo(() => shrink(images), [images])
   const assets = useMemo(() => assetsOf(small, backgroundCanvas(preview, small)), [small, preview])
   const options = useMemo(() => listTemplates(count, slides, format), [count, slides, format])
-  const shown = filter === 'all' ? options : options.filter((o) => o.family === filter)
+  const shown = options.filter((o) => (filter === 'all' || o.family === filter) && matchesLook(o, look))
   const currentOption = templateId ? templateById(templateId, count, slides, format) : null
 
   const shuffle = () => {
@@ -115,6 +118,7 @@ export function TemplatesPanel() {
           </button>
         ))}
       </div>
+      <ThemeChips value={look} onChange={setLook} testPrefix="tpl-theme" />
       <div className="tpl-list">
         {shown.map((o) => (
           <button

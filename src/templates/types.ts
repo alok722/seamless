@@ -42,6 +42,7 @@ export interface TemplateFamily {
 export interface TemplateOption {
   id: string
   family: Style
+  theme?: string
   name: string
   layout: TemplateLayout
 }

@@ -3,7 +3,7 @@ import { canvasSize, FORMATS, SLIDE_WIDTH } from '../model/formats'
 import { rotatedBounds } from '../model/geometry'
 import { item } from '../model/testHelpers'
 import type { Format, ShapeItem } from '../model/types'
-import { FAMILIES, listTemplates } from './catalog'
+import { FAMILIES, listLayouts, listTemplates, templateById } from './catalog'
 import type { SlotRect, TemplateOption } from './types'
 
 const FORMAT_KEYS = Object.keys(FORMATS) as Format[]
@@ -83,7 +83,7 @@ describe('listTemplates', () => {
   it('every template has exactly N slots and several options across the supported range', () => {
     const bad: string[] = []
     supported((n, slides, format) => {
-      const list = listTemplates(n, slides, format)
+      const list = listLayouts(n, slides, format)
       if (list.length < 5) bad.push(`${n}/${slides} ${format}: ${list.length} options`)
       for (const t of list) if (t.layout.slots.length !== n) bad.push(`${t.id} ${n}/${slides} ${format}: ${t.layout.slots.length} slots`)
     })
@@ -99,7 +99,7 @@ describe('listTemplates', () => {
     const bad = new Set<string>()
     supported((n, slides, format) => {
       const { width: W, height: H } = canvasSize({ slides, format })
-      for (const t of listTemplates(n, slides, format))
+      for (const t of listLayouts(n, slides, format))
         for (const s of t.layout.slots) {
           const b = rotatedBounds(item({ x: s.x, y: s.y, width: s.width, height: s.height, rotation: s.rotation }))
           const where = `${t.id} ${n}/${slides} ${format}`
@@ -113,7 +113,7 @@ describe('listTemplates', () => {
   it('non-overlay families do not overlap', () => {
     const bad = new Set<string>()
     supported((n, slides, format) => {
-      for (const t of listTemplates(n, slides, format)) {
+      for (const t of listLayouts(n, slides, format)) {
         if (OVERLAY.has(t.family)) continue
         const s = t.layout.slots
         for (let i = 0; i < s.length; i++) for (let j = i + 1; j < s.length; j++) if (overlap(s[i], s[j]) > 1) bad.add(`${t.id} ${n}/${slides} ${format}`)
@@ -138,7 +138,7 @@ describe('listTemplates', () => {
   it('no frame crosses a slide cut by a sliver', () => {
     const bad = new Set<string>()
     supported((n, slides, format) => {
-      for (const t of listTemplates(n, slides, format))
+      for (const t of listLayouts(n, slides, format))
         for (const s of t.layout.slots) {
           const b = rotatedBounds(item({ x: s.x, y: s.y, width: s.width, height: s.height, rotation: s.rotation }))
           for (let k = 1; k < slides; k++) {
@@ -155,7 +155,7 @@ describe('listTemplates', () => {
     const bad: string[] = []
     supported((n, slides, format) => {
       const { height: H } = canvasSize({ slides, format })
-      for (const t of listTemplates(n, slides, format).filter((t) => t.family === 'hero')) {
+      for (const t of listLayouts(n, slides, format).filter((t) => t.family === 'hero')) {
         const big = t.layout.slots.filter((s) => s.height >= 0.6 * H - 100)
         const covered = new Set(big.map((s) => Math.floor((s.x + s.width / 2) / SLIDE_WIDTH)))
         if (covered.size !== slides) bad.push(`${t.id} ${n}/${slides} ${format}`)
@@ -182,7 +182,7 @@ describe('listTemplates', () => {
   it('film frames are never thinner than 1:2', () => {
     const bad: string[] = []
     supported((n, slides, format) => {
-      for (const t of listTemplates(n, slides, format).filter((t) => t.family === 'film'))
+      for (const t of listLayouts(n, slides, format).filter((t) => t.family === 'film'))
         if (t.layout.slots.some((s) => s.height > 2 * s.width + 1)) bad.push(`${t.id} ${n}/${slides} ${format}`)
     }, SAMPLED)
     expect(bad.slice(0, 20)).toEqual([])
@@ -199,7 +199,7 @@ describe('listTemplates', () => {
     const bad: string[] = []
     for (const [n, slides, format] of [...DUMPS.map(([n, s]) => [n, s, 'portrait'] as const), [5, 2, 'landscape'] as const, [12, 5, 'story'] as const]) {
       const { width: W, height: H } = canvasSize({ slides, format })
-      for (const t of listTemplates(n, slides, format).filter((t) => t.family === 'curves')) {
+      for (const t of listLayouts(n, slides, format).filter((t) => t.family === 'curves')) {
         const masks = t.layout.slots.map((s) => {
           const m = s.style?.mask
           return m?.kind === 'path' ? polygons(m.d) : []
@@ -226,7 +226,7 @@ describe('listTemplates', () => {
   it('torn bands have torn inner edges and a paper strip on every seam', () => {
     for (const [n, slides] of DUMPS) {
       const W = slides * SLIDE_WIDTH
-      const list = listTemplates(n, slides, 'portrait').filter((t) => t.family === 'tornBands')
+      const list = listLayouts(n, slides, 'portrait').filter((t) => t.family === 'tornBands')
       expect(list.length).toBeGreaterThan(0)
       for (const t of list) {
         const rows = [...new Set(t.layout.slots.map((s) => Math.round(s.y)))].sort((a, b) => a - b)
@@ -268,7 +268,7 @@ describe('listTemplates', () => {
   it('polaroid wall prints barely overlap and each has tape', () => {
     const bad = new Set<string>()
     supported((n, slides, format) => {
-      for (const t of listTemplates(n, slides, format).filter((t) => t.family === 'polaroidWall')) {
+      for (const t of listLayouts(n, slides, format).filter((t) => t.family === 'polaroidWall')) {
         const s = t.layout.slots
         const tape = t.layout.decorations.filter((d) => d.kind === 'shape' && d.shape === 'tape')
         if (tape.length !== n || t.layout.slotStyle.frame !== 'polaroid') bad.add(`${t.id} ${n}/${slides} ${format}: style`)
@@ -289,5 +289,25 @@ describe('listTemplates', () => {
     const t0 = performance.now()
     listTemplates(40, 20, 'story')
     expect(performance.now() - t0).toBeLessThan(300)
+  })
+})
+
+describe('themed templates', () => {
+  it('lists at least 200 distinct templates for a 10 photo, 4 slide dump quickly', () => {
+    const t0 = performance.now()
+    const list = listTemplates(10, 4, 'portrait')
+    expect(performance.now() - t0).toBeLessThan(400)
+    expect(list.length).toBeGreaterThanOrEqual(200)
+    expect(new Set(list.map((t) => t.id)).size).toBe(list.length)
+    expect(list.filter((t) => t.theme).length).toBeGreaterThan(list.filter((t) => !t.theme).length)
+  })
+
+  it('themed ids round-trip through templateById', () => {
+    for (const t of listTemplates(8, 3, 'portrait').filter((o) => o.theme).slice(0, 40)) {
+      const again = templateById(t.id, 8, 3, 'portrait')
+      expect(again?.layout, t.id).toEqual(t.layout)
+      expect(again?.theme).toBe(t.theme)
+    }
+    expect(templateById('grid:0@nope', 8, 3, 'portrait')).toBeNull()
   })
 })

@@ -2089,3 +2089,15 @@ a {
   flex-wrap: wrap;
   gap: 4px;
 }
+
+.chips--looks {
+  margin-top: -4px;
+}
+
+.chips--looks .chip {
+  border-style: dashed;
+}
+
+.chips--looks .chip[aria-pressed='true'] {
+  border-style: solid;
+}
