@@ -13,6 +13,7 @@ export interface EditorContextValue {
   images: Map<string, ImageBitmap>
   addFiles(files: File[]): Promise<PhotoRecord[]>
   removePhoto(id: string): Promise<void>
+  hiddenPhotoIds: Set<string>
 }
 
 export const PHOTO_DRAG_TYPE = 'application/x-seamless-photo'

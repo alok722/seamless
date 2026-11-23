@@ -31,8 +31,12 @@ export function HomeScreen() {
 
   const startBlank = async () => {
     const doc = createProject()
-    await saveProject(doc)
-    navigate(`/p/${doc.id}`)
+    try {
+      await saveProject(doc)
+      navigate(`/p/${doc.id}`)
+    } catch (err) {
+      useNotices.getState().push(`Could not create project: ${err instanceof Error ? err.message : String(err)}`)
+    }
   }
 
   return (

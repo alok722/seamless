@@ -56,6 +56,7 @@ export function attachAutosave(
   return {
     flush,
     detach() {
+      if (dirty || inFlight) opts.journal?.(store.getState().doc)
       void flush()
       unsubscribe()
       if (timer !== undefined) clearTimeout(timer)

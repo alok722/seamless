@@ -8,7 +8,7 @@ import { addPhotos, deletePhoto, getPhotos } from '../../storage/photosRepo'
 import { clearJournal, newerOf, readJournal, writeJournal } from '../../storage/journal'
 import { getProject, saveExistingProject, saveThumb } from '../../storage/projectsRepo'
 import { createEditorStore } from '../../store/editorStore'
-import { notifyFailures } from '../notices'
+import { notifyFailures, useNotices } from '../notices'
 import { CanvasView } from './CanvasView'
 import { EditorContext, type EditorContextValue } from './editorContext'
 import { ExportDialog } from './ExportDialog'
@@ -35,6 +35,8 @@ function EditorLoaded({ initialDoc, initialPhotos }: { initialDoc: ProjectDoc; i
   const [viewport] = useState(createViewportStore)
   const [photos, setPhotos] = useState(initialPhotos)
   const [panel, setPanel] = useState<PanelKey | null>('photos')
+  const [hidden, setHidden] = useState<Set<string>>(() => new Set())
+  const hiddenRef = useRef(new Set<string>())
   const [exporting, setExporting] = useState(false)
   const images = usePhotoImages(photos)
   const imagesRef = useRef(images)
@@ -54,9 +56,12 @@ function EditorLoaded({ initialDoc, initialPhotos }: { initialDoc: ProjectDoc; i
       },
       journal: writeJournal,
     })
+    const hiddenIds = hiddenRef.current
     return () => {
       store.getState().endGesture()
       autosave.detach()
+      const used = new Set(store.getState().doc.items.map((i) => i.photoId))
+      for (const id of hiddenIds) if (!used.has(id)) void deletePhoto(id)
     }
   }, [store])
 
@@ -97,19 +102,24 @@ function EditorLoaded({ initialDoc, initialPhotos }: { initialDoc: ProjectDoc; i
       addFiles: async (files) => {
         const { photos: added, failed } = await importFiles(files, store.getState().doc.id)
         notifyFailures(failed)
-        if (added.length) {
+        if (!added.length) return added
+        try {
           await addPhotos(added)
-          setPhotos((prev) => [...prev, ...added])
+        } catch (err) {
+          useNotices.getState().push(`Could not save photos: ${err instanceof Error ? err.message : String(err)}`)
+          return []
         }
+        setPhotos((prev) => [...prev, ...added])
         return added
       },
+      hiddenPhotoIds: hidden,
       removePhoto: async (id) => {
         if (store.getState().doc.items.some((i) => i.photoId === id)) return
-        await deletePhoto(id)
-        setPhotos((prev) => prev.filter((p) => p.id !== id))
+        hiddenRef.current.add(id)
+        setHidden(new Set(hiddenRef.current))
       },
     }),
-    [store, viewport, photos, images],
+    [store, viewport, photos, images, hidden],
   )
 
   return (
@@ -131,24 +141,53 @@ function EditorLoaded({ initialDoc, initialPhotos }: { initialDoc: ProjectDoc; i
   )
 }
 
+type LoadState = { doc: ProjectDoc; photos: PhotoRecord[] } | null | undefined | Error | 'locked'
+
+async function loadProject(id: string) {
+  const [stored, photos] = await Promise.all([getProject(id), getPhotos(id)])
+  const doc = stored && newerOf(stored, readJournal(id))
+  if (doc && doc !== stored && (await saveExistingProject(doc))) clearJournal(id, doc.modifiedAt)
+  return doc ? { doc, photos } : null
+}
+
 export function EditorScreen({ id }: { id: string }) {
-  const [loaded, setLoaded] = useState<{ doc: ProjectDoc; photos: PhotoRecord[] } | null | undefined | Error>(undefined)
+  const [loaded, setLoaded] = useState<LoadState>(undefined)
 
   useEffect(() => {
     let alive = true
-    void Promise.all([getProject(id), getPhotos(id)]).then(async ([stored, photos]) => {
-      const doc = stored && newerOf(stored, readJournal(id))
-      if (doc && doc !== stored && (await saveExistingProject(doc))) clearJournal(id, doc.modifiedAt)
-      if (alive) setLoaded(doc ? { doc, photos } : null)
-    }).catch((err: unknown) => {
-      if (alive) setLoaded(err instanceof Error ? err : new Error(String(err)))
-    })
+    let release = () => {}
+    const held = new Promise<void>((resolve) => (release = resolve))
+    const fail = (err: unknown) => {
+      if (!alive) return
+      const name = err instanceof DOMException ? err.name : ''
+      setLoaded(name === 'TimeoutError' || name === 'AbortError' ? 'locked' : err instanceof Error ? err : new Error(String(err)))
+    }
+    const open = async () => {
+      const result = await loadProject(id)
+      if (alive) setLoaded(result)
+    }
+    if (navigator.locks)
+      navigator.locks
+        .request(`seamless:project:${id}`, { signal: AbortSignal.timeout(1500) }, async () => {
+          if (!alive) return
+          await open()
+          await held
+        })
+        .catch(fail)
+    else open().catch(fail)
     return () => {
       alive = false
+      release()
     }
   }, [id])
 
   if (loaded === undefined) return null
+  if (loaded === 'locked')
+    return (
+      <p className="home__empty">
+        This project is open in another window. Close it there, then reload. <Link href="/">Back to projects</Link>
+      </p>
+    )
   if (loaded instanceof Error)
     return (
       <p className="home__empty">

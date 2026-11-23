@@ -4,6 +4,7 @@ import { Link } from 'wouter'
 import { FORMATS } from '../../model/formats'
 import type { ProjectDoc } from '../../model/types'
 import { BlobImage } from '../BlobImage'
+import { useNotices } from '../notices'
 import { deleteProject, duplicateProject, getThumb, renameProject } from '../../storage/projectsRepo'
 
 function edited(ts: number) {
@@ -58,7 +59,11 @@ export function ProjectCard({ project }: { project: ProjectDoc }) {
           <button className="btn btn--ghost" data-testid="card-rename" onClick={() => setRenaming(true)}>
             Rename
           </button>
-          <button className="btn btn--ghost" data-testid="card-duplicate" onClick={() => void duplicateProject(project.id)}>
+          <button className="btn btn--ghost" data-testid="card-duplicate" onClick={() =>
+              duplicateProject(project.id).catch((err: unknown) =>
+                useNotices.getState().push(`Could not duplicate project: ${err instanceof Error ? err.message : String(err)}`),
+              )
+            }>
             Duplicate
           </button>
           <button

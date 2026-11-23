@@ -123,3 +123,16 @@ test('nothing is journaled when there are no unsaved changes', async () => {
   window.dispatchEvent(new Event('pagehide'))
   expect(journal).not.toHaveBeenCalled()
 })
+
+test('detach journals edits that failed to save', async () => {
+  const save = vi.fn().mockRejectedValue(new Error('QuotaExceededError'))
+  const journal = vi.fn()
+  const s = selected()
+  const a = attachAutosave(s, { save, journal })
+  s.getState().nudge(1, 0)
+  await vi.advanceTimersByTimeAsync(500)
+  expect(s.getState().saveStatus).toBe('error')
+  a.detach()
+  expect(journal).toHaveBeenCalledTimes(1)
+  expect(journal.mock.calls[0][0].items[0].x).toBe(1)
+})

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { canvasSize, FORMATS } from '../../model/formats'
 import type { PhotoItem } from '../../model/types'
 import { useEditor, useEditorContext } from './editorContext'
@@ -15,13 +15,33 @@ function NumField({
   onCommit(v: number): void
 }) {
   const shown = String(Math.round(value * 10) / 10)
-  const [draft, setDraft] = useState<string | null>(null)
-  const commit = () => {
-    if (draft === null) return
-    const v = parseFloat(draft)
-    setDraft(null)
-    if (Number.isFinite(v) && v !== value) onCommit(v)
+  const [draft, setDraftState] = useState<string | null>(null)
+  const pending = useRef<{ draft: string | null; value: number; onCommit(v: number): void }>({ draft: null, value, onCommit })
+  useEffect(() => {
+    pending.current.value = value
+    pending.current.onCommit = onCommit
+  })
+  const setDraft = (d: string | null) => {
+    pending.current.draft = d
+    setDraftState(d)
   }
+  const commit = () => {
+    const p = pending.current
+    if (p.draft === null) return
+    const v = parseFloat(p.draft)
+    setDraft(null)
+    if (Number.isFinite(v) && v !== p.value) p.onCommit(v)
+  }
+  useEffect(
+    () => () => {
+      const p = pending.current
+      if (p.draft === null) return
+      const v = parseFloat(p.draft)
+      p.draft = null
+      if (Number.isFinite(v) && v !== p.value) p.onCommit(v)
+    },
+    [],
+  )
   return (
     <label className="field">
       <span>{label}</span>

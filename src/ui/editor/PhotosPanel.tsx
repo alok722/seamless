@@ -6,7 +6,7 @@ import { PHOTO_ACCEPT } from '../../import/importPhotos'
 import { PHOTO_DRAG_TYPE, useEditor, useEditorContext } from './editorContext'
 
 export function PhotosPanel() {
-  const { store, viewport, photos, addFiles, removePhoto } = useEditorContext()
+  const { store, viewport, photos, addFiles, removePhoto, hiddenPhotoIds } = useEditorContext()
   const items = useEditor((s) => s.doc.items)
   const input = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
@@ -54,6 +54,7 @@ export function PhotosPanel() {
       <div className="photo-grid">
         {photos.map((p) => {
           const n = used.get(p.id) ?? 0
+          if (n === 0 && hiddenPhotoIds.has(p.id)) return null
           return (
             <div
               key={p.id}
