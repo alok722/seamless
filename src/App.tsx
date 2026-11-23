@@ -1,3 +1,31 @@
+import { useEffect } from 'react'
+import { Route, Switch } from 'wouter'
+import { EditorScreen } from './ui/editor/EditorScreen'
+import { HomeScreen } from './ui/home/HomeScreen'
+import { NoticeBar } from './ui/NoticeBar'
+
+function preventFileNavigation(e: DragEvent) {
+  if (e.dataTransfer?.types.includes('Files')) e.preventDefault()
+}
+
 export default function App() {
-  return <main>Seamless</main>
+  useEffect(() => {
+    window.addEventListener('dragover', preventFileNavigation)
+    window.addEventListener('drop', preventFileNavigation)
+    return () => {
+      window.removeEventListener('dragover', preventFileNavigation)
+      window.removeEventListener('drop', preventFileNavigation)
+    }
+  }, [])
+  return (
+    <>
+      <NoticeBar />
+      <Switch>
+        <Route path="/p/:id">{(params) => <EditorScreen key={params.id} id={params.id} />}</Route>
+        <Route>
+          <HomeScreen />
+        </Route>
+      </Switch>
+    </>
+  )
 }

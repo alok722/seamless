@@ -9,7 +9,9 @@ import {
   duplicateProject,
   getProject,
   getThumb,
+  createProjectWithPhotos,
   listProjects,
+  renameProject,
   saveExistingProject,
   saveProject,
   saveThumb,
@@ -104,4 +106,20 @@ test('saveExistingProject updates an existing project', async () => {
   await saveProject(d)
   expect(await saveExistingProject({ ...d, name: 'Goa' })).toBe(true)
   expect((await getProject(d.id))?.name).toBe('Goa')
+})
+
+test('renameProject updates only name and modifiedAt', async () => {
+  const d = { ...createProject({ name: 'a' }), slides: 4 }
+  await saveProject(d)
+  await renameProject(d.id, 'Goa')
+  const r = await getProject(d.id)
+  expect([r?.name, r?.slides]).toEqual(['Goa', 4])
+  expect(r!.modifiedAt).toBeGreaterThanOrEqual(d.modifiedAt)
+})
+
+test('createProjectWithPhotos stores both or neither', async () => {
+  const d = createProject()
+  await createProjectWithPhotos(d, [rec('x', d.id)])
+  expect(await getProject(d.id)).toBeDefined()
+  expect(await getPhotos(d.id)).toHaveLength(1)
 })

@@ -1,0 +1,67 @@
+import { expect, type Page } from '@playwright/test'
+
+export async function resetDb(page: Page) {
+  await page.goto('/')
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const req = indexedDB.deleteDatabase('seamless')
+        req.onsuccess = req.onerror = req.onblocked = () => resolve()
+      }),
+  )
+  await page.reload()
+}
+
+export async function newProjectWith(page: Page, files: string[]) {
+  await page.goto('/')
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByTestId('new-with-photos').click()
+  await (await chooser).setFiles(files)
+  await expect(page).toHaveURL(/\/p\//)
+}
+
+export interface EditorSnapshot {
+  doc: {
+    id: string
+    name: string
+    slides: number
+    format: string
+    items: { id: string; x: number; y: number; width: number; height: number; rotation: number; photoId: string | null }[]
+  }
+  selectedIds: string[]
+  saveStatus: string
+}
+
+export async function state(page: Page): Promise<EditorSnapshot> {
+  await page.waitForFunction(() => (window as unknown as { __editor?: unknown }).__editor)
+  return page.evaluate(() => {
+    const s = (window as unknown as { __editor: { getState(): EditorSnapshot } }).__editor.getState()
+    return JSON.parse(JSON.stringify({ doc: s.doc, selectedIds: s.selectedIds, saveStatus: s.saveStatus }))
+  })
+}
+
+async function itemCenterOnScreen(page: Page, index: number) {
+  const s = await state(page)
+  const it = s.doc.items[index]
+  const vp = await page.evaluate(() => (window as unknown as { __editorViewport: { x: number; y: number; scale: number } }).__editorViewport)
+  const box = (await page.getByTestId('stage').boundingBox())!
+  return {
+    x: box.x + vp.x + (it.x + it.width / 2) * vp.scale,
+    y: box.y + vp.y + (it.y + it.height / 2) * vp.scale,
+  }
+}
+
+export async function selectItem(page: Page, index: number) {
+  const c = await itemCenterOnScreen(page, index)
+  await page.mouse.click(c.x, c.y)
+  await expect.poll(async () => (await state(page)).selectedIds.length).toBe(1)
+}
+
+export async function dragItem(page: Page, index: number, d: { dx: number; dy: number }) {
+  const c = await itemCenterOnScreen(page, index)
+  await page.mouse.move(c.x, c.y)
+  await page.mouse.down()
+  await page.mouse.move(c.x + d.dx / 2, c.y + d.dy / 2, { steps: 5 })
+  await page.mouse.move(c.x + d.dx, c.y + d.dy, { steps: 5 })
+  await page.mouse.up()
+}

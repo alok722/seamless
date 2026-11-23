@@ -1,4 +1,4 @@
-import type { ProjectDoc } from '../model/types'
+import type { PhotoRecord, ProjectDoc } from '../model/types'
 import { db } from './db'
 
 export async function listProjects(): Promise<ProjectDoc[]> {
@@ -11,6 +11,17 @@ export function getProject(id: string): Promise<ProjectDoc | undefined> {
 
 export async function saveProject(doc: ProjectDoc): Promise<void> {
   await db.projects.put(doc)
+}
+
+export async function renameProject(id: string, name: string): Promise<void> {
+  await db.projects.update(id, { name, modifiedAt: Date.now() })
+}
+
+export async function createProjectWithPhotos(doc: ProjectDoc, photos: PhotoRecord[]): Promise<void> {
+  await db.transaction('rw', db.projects, db.photos, async () => {
+    await db.photos.bulkPut(photos)
+    await db.projects.put(doc)
+  })
 }
 
 export function saveExistingProject(doc: ProjectDoc): Promise<boolean> {
