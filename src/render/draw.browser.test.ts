@@ -94,6 +94,37 @@ test('backgroundCanvas builds the blurred photo only for photo backgrounds with 
   expect(px(c, Math.floor(c.width / 2), Math.floor(c.height / 2)).slice(0, 3)).toEqual([255, 0, 0])
 })
 
+function checkerboard(w: number, h: number) {
+  const { c, ctx } = surface(w, h, '#ffffff')
+  ctx.fillStyle = '#000000'
+  for (let y = 0; y < h; y++) for (let x = y % 2; x < w; x += 2) ctx.fillRect(x, y, 1, 1)
+  return c
+}
+
+test('unblurred photo background on a 4-slide doc keeps the source resolution', () => {
+  const src = checkerboard(2160, 675)
+  const c = blurredCover(src, 4320, 1350, 0)
+  expect([c.width, c.height]).toEqual([2160, 675])
+  expect(px(c, 1000, 300)[0]).toBeLessThanOrEqual(5)
+  expect(px(c, 1001, 300)[0]).toBeGreaterThanOrEqual(250)
+})
+
+test('unblurred photo background never exceeds the target size', () => {
+  const c = blurredCover(checkerboard(5000, 2000), 4320, 1350, 0)
+  expect([c.width, c.height]).toEqual([4320, 1350])
+})
+
+test('heavily blurred photo background is capped at 1600 px', () => {
+  const c = blurredCover(checkerboard(2160, 675), 4320, 1350, 20)
+  expect([c.width, c.height]).toEqual([1600, 500])
+})
+
+test('backgroundCanvas can be built at thumbnail size', () => {
+  const doc: ProjectDoc = { ...createProject({ slides: 4 }), background: { kind: 'photo', photoId: 'r', blur: 60, dim: 0 } }
+  const c = backgroundCanvas(doc, new Map([['r', checkerboard(4000, 1250)]]), 512)!
+  expect([c.width, c.height]).toEqual([512, 160])
+})
+
 test('photo background dim darkens it', () => {
   const d: ProjectDoc = { ...createProject(), background: { kind: 'photo', photoId: 'r', blur: 0, dim: 0.5 } }
   const { c, ctx } = surface(1080, 1350)

@@ -21,11 +21,18 @@ export function TextEditOverlay({ item, view, onDone }: { item: TextItem; view: 
   useLayoutEffect(() => {
     const el = ref.current
     if (!el) return
+    store.getState().beginGesture()
     el.focus()
     el.select()
-  }, [])
+  }, [store])
 
   useLayoutEffect(fit)
+
+  const apply = (text: string) =>
+    store.getState().updateGesture((d) => {
+      const t = d.items.find((i) => i.id === item.id)
+      if (t?.kind === 'text') t.text = text
+    })
 
   const commit = () => {
     if (done.current) return
@@ -33,11 +40,12 @@ export function TextEditOverlay({ item, view, onDone }: { item: TextItem; view: 
     const text = ref.current?.value ?? item.text
     const s = store.getState()
     if (!text.trim()) {
-      s.commit((d) => {
+      s.updateGesture((d) => {
         d.items = d.items.filter((i) => i.id !== item.id)
       })
       s.select(s.selectedIds.filter((id) => id !== item.id))
-    } else if (text !== item.text) s.updateText(item.id, { text })
+    } else apply(text)
+    s.endGesture()
     onDone()
   }
 
@@ -49,7 +57,10 @@ export function TextEditOverlay({ item, view, onDone }: { item: TextItem; view: 
       aria-label="Edit text"
       defaultValue={item.text}
       spellCheck={false}
-      onInput={fit}
+      onInput={(e) => {
+        fit()
+        apply(e.currentTarget.value)
+      }}
       onBlur={commit}
       onKeyDown={(e) => {
         if (e.nativeEvent.isComposing) return

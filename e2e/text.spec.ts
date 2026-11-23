@@ -36,6 +36,19 @@ test('add heading, edit text, change font, undo', async ({ page }) => {
   await expect.poll(async () => (await last(page)).style.fontFamily).toBe(before)
 })
 
+test('typed text survives a reload', async ({ page }) => {
+  await newProjectWith(page, ['tests/fixtures/red.jpg'])
+  await addHeading(page)
+  const c = await itemCenterOnScreen(page, await lastIndex(page))
+  await page.mouse.dblclick(c.x, c.y)
+  await expect(page.getByTestId('text-editor')).toBeFocused()
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('Still here')
+  await expect.poll(async () => (await last(page)).text).toBe('Still here')
+  await page.reload()
+  await expect.poll(async () => (await last(page))?.text).toBe('Still here')
+})
+
 test('typing in the overlay does not trigger shortcuts', async ({ page }) => {
   await newProjectWith(page, ['tests/fixtures/red.jpg'])
   await addHeading(page)

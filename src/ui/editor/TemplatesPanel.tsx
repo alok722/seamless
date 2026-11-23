@@ -32,15 +32,21 @@ function reshuffled(list: string[]): string[] {
   return [...list.slice(1), list[0]]
 }
 
+const shrunk = new WeakMap<ImageBitmap, HTMLCanvasElement>()
+
 function shrink(images: Map<string, ImageBitmap>): Map<string, ImageSource> {
   const out = new Map<string, ImageSource>()
   for (const [id, img] of images) {
-    const { width, height } = sizeOf(img)
-    const k = Math.min(1, THUMB_SOURCE / Math.max(width, height))
-    const c = document.createElement('canvas')
-    c.width = Math.max(1, Math.round(width * k))
-    c.height = Math.max(1, Math.round(height * k))
-    c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height)
+    let c = shrunk.get(img)
+    if (!c) {
+      const { width, height } = sizeOf(img)
+      const k = Math.min(1, THUMB_SOURCE / Math.max(width, height))
+      c = document.createElement('canvas')
+      c.width = Math.max(1, Math.round(width * k))
+      c.height = Math.max(1, Math.round(height * k))
+      c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height)
+      shrunk.set(img, c)
+    }
     out.set(id, c)
   }
   return out

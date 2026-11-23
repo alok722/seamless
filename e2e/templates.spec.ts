@@ -52,6 +52,28 @@ test('removed photos are not pulled back in', async ({ page }) => {
   expect(new Set(after.items.map((i) => i.photoId))).toEqual(framed)
 })
 
+test('removed photos stay removed after reload', async ({ page }) => {
+  await newProjectWith(page, ten)
+  const framed = new Set((await doc(page)).items.map((i) => i.photoId))
+  await page.getByTestId('rail-photos').click()
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByTestId('add-photos').click()
+  await (await chooser).setFiles(['tests/fixtures/red.png'])
+  await expect(page.getByTestId('photo-thumb')).toHaveCount(11)
+  const extra = page.getByTestId('photo-thumb').last()
+  await extra.hover()
+  await extra.getByRole('button', { name: /Remove/ }).click()
+  await expect(page.getByTestId('photo-thumb')).toHaveCount(10)
+  await page.reload()
+  await expect(page.getByTestId('photo-thumb')).toHaveCount(10)
+  await page.getByTestId('rail-templates').click()
+  await page.getByTestId('tpl-grid:0').click()
+  await expect.poll(async () => (await doc(page)).templateRef?.templateId).toBe('grid:0')
+  const after = await doc(page)
+  expect(after.items.filter((i) => i.photoId)).toHaveLength(10)
+  expect(new Set(after.items.map((i) => i.photoId))).toEqual(framed)
+})
+
 test('template-first creates empty frames that fill from new photos', async ({ page }) => {
   await page.getByTestId('new-from-template').click()
   await expect(page).toHaveURL(/\/templates/)

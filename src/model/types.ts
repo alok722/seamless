@@ -122,4 +122,5 @@ export interface PhotoRecord {
   width: number
   height: number
   importedAt: number
+  hidden?: boolean
 }

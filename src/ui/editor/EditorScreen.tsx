@@ -3,10 +3,11 @@ import { Link, useLocation, useSearch } from 'wouter'
 import { importFiles, PHOTO_ACCEPT } from '../../import/importPhotos'
 import type { PhotoRecord, ProjectDoc } from '../../model/types'
 import { usedPhotoIds } from '../../model/project'
+import { canvasSize } from '../../model/formats'
 import { assetsOf, backgroundCanvas, stickerKey } from '../../render/assets'
 import { renderStrip } from '../../render/renderSlide'
 import { attachAutosave } from '../../storage/autosave'
-import { addPhotos, deletePhoto, getPhotos } from '../../storage/photosRepo'
+import { addPhotos, deletePhoto, getPhotos, setPhotoHidden } from '../../storage/photosRepo'
 import { clearJournal, newerOf, readJournal, writeJournal } from '../../storage/journal'
 import { getProject, saveExistingProject, saveThumb } from '../../storage/projectsRepo'
 import { createEditorStore } from '../../store/editorStore'
@@ -34,11 +35,14 @@ import { useShortcuts } from './useShortcuts'
 import { createViewportStore } from './viewportStore'
 
 const PANELS: PanelKey[] = ['templates', 'photos', 'text', 'elements', 'background']
+const THUMB_HEIGHT = 160
 
 async function thumbnail(doc: ProjectDoc, images: Map<string, ImageBitmap>, stickers: Map<string, HTMLCanvasElement>): Promise<Blob | null> {
   try {
     await ensureFonts(doc)
-    const canvas = renderStrip(doc, assetsOf(images, backgroundCanvas(doc, images), stickers), 160)
+    const { width, height } = canvasSize(doc)
+    const edge = Math.ceil((THUMB_HEIGHT * Math.max(width, height)) / height)
+    const canvas = renderStrip(doc, assetsOf(images, backgroundCanvas(doc, images, edge), stickers), THUMB_HEIGHT)
     return await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.8))
   } catch {
     return null
@@ -59,8 +63,8 @@ function EditorLoaded({ initialDoc, initialPhotos }: { initialDoc: ProjectDoc; i
   useEffect(() => {
     if (search) navigate(location, { replace: true })
   }, [search, location, navigate])
-  const [hidden, setHidden] = useState<Set<string>>(() => new Set())
-  const hiddenRef = useRef(new Set<string>())
+  const [hidden, setHidden] = useState<Set<string>>(() => new Set(initialPhotos.filter((p) => p.hidden).map((p) => p.id)))
+  const hiddenRef = useRef(new Set(hidden))
   const [exporting, setExporting] = useState(false)
   const [previewing, setPreviewing] = useState(false)
   const modal = exporting || previewing
@@ -86,7 +90,19 @@ function EditorLoaded({ initialDoc, initialPhotos }: { initialDoc: ProjectDoc; i
       journal: writeJournal,
     })
     const hiddenIds = hiddenRef.current
+    const unhide = store.subscribe((s, prev) => {
+      if (s.doc === prev.doc || hiddenIds.size === 0) return
+      const used = usedPhotoIds(s.doc)
+      const back = [...hiddenIds].filter((id) => used.has(id))
+      if (!back.length) return
+      for (const id of back) {
+        hiddenIds.delete(id)
+        void setPhotoHidden(id, false)
+      }
+      setHidden(new Set(hiddenIds))
+    })
     return () => {
+      unhide()
       store.getState().endGesture()
       autosave.detach()
       const used = usedPhotoIds(store.getState().doc)
@@ -153,6 +169,11 @@ function EditorLoaded({ initialDoc, initialPhotos }: { initialDoc: ProjectDoc; i
         if (usedPhotoIds(store.getState().doc).has(id)) return
         hiddenRef.current.add(id)
         setHidden(new Set(hiddenRef.current))
+        try {
+          await setPhotoHidden(id, true)
+        } catch (err) {
+          useNotices.getState().push(`Could not remove photo: ${err instanceof Error ? err.message : String(err)}`)
+        }
       },
       pickPhotoFor: (itemId) => {
         pickTarget.current = itemId
