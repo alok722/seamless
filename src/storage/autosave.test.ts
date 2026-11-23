@@ -101,3 +101,25 @@ test('detach flushes pending edits', async () => {
   await vi.advanceTimersByTimeAsync(0)
   expect(save).toHaveBeenCalledTimes(1)
 })
+
+test('unsaved changes are journaled synchronously on pagehide', () => {
+  const save = vi.fn(() => new Promise<void>(() => {}))
+  const journal = vi.fn()
+  const s = selected()
+  attachAutosave(s, { save, journal })
+  s.getState().nudge(1, 0)
+  window.dispatchEvent(new Event('pagehide'))
+  expect(journal).toHaveBeenCalledTimes(1)
+  expect(journal.mock.calls[0][0].items[0].x).toBe(1)
+})
+
+test('nothing is journaled when there are no unsaved changes', async () => {
+  const save = vi.fn().mockResolvedValue(undefined)
+  const journal = vi.fn()
+  const s = selected()
+  attachAutosave(s, { save, journal })
+  s.getState().nudge(1, 0)
+  await vi.advanceTimersByTimeAsync(500)
+  window.dispatchEvent(new Event('pagehide'))
+  expect(journal).not.toHaveBeenCalled()
+})

@@ -55,6 +55,10 @@ export async function selectItem(page: Page, index: number) {
   const c = await itemCenterOnScreen(page, index)
   await page.mouse.click(c.x, c.y)
   await expect.poll(async () => (await state(page)).selectedIds.length).toBe(1)
+  await page.waitForFunction(() => {
+    const k = (window as unknown as { Konva: { stages: { find(s: string): { nodes(): unknown[] }[] }[] } }).Konva
+    return k.stages.some((st) => st.find('Transformer').some((t) => t.nodes().length > 0))
+  }, undefined, { polling: 100 })
 }
 
 export async function dragItem(page: Page, index: number, d: { dx: number; dy: number }) {
@@ -64,4 +68,14 @@ export async function dragItem(page: Page, index: number, d: { dx: number; dy: n
   await page.mouse.move(c.x + d.dx / 2, c.y + d.dy / 2, { steps: 5 })
   await page.mouse.move(c.x + d.dx, c.y + d.dy, { steps: 5 })
   await page.mouse.up()
+}
+
+export async function itemCornerOnScreen(page: Page, index: number, corner: 'br' | 'tl') {
+  const s = await state(page)
+  const it = s.doc.items[index]
+  const vp = await page.evaluate(() => (window as unknown as { __editorViewport: { x: number; y: number; scale: number } }).__editorViewport)
+  const box = (await page.getByTestId('stage').boundingBox())!
+  const cx = corner === 'br' ? it.x + it.width : it.x
+  const cy = corner === 'br' ? it.y + it.height : it.y
+  return { x: box.x + vp.x + cx * vp.scale, y: box.y + vp.y + cy * vp.scale }
 }

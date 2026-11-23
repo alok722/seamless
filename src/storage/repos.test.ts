@@ -123,3 +123,11 @@ test('createProjectWithPhotos stores both or neither', async () => {
   expect(await getProject(d.id)).toBeDefined()
   expect(await getPhotos(d.id)).toHaveLength(1)
 })
+
+test('deleteProject clears its unsaved-edits journal', async () => {
+  const d = createProject()
+  await saveProject(d)
+  localStorage.setItem(`seamless:journal:${d.id}`, JSON.stringify(d))
+  await deleteProject(d.id)
+  expect(localStorage.getItem(`seamless:journal:${d.id}`)).toBeNull()
+})

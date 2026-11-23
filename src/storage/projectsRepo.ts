@@ -46,6 +46,7 @@ export async function deleteProject(id: string): Promise<void> {
     await db.thumbs.delete(id)
     await db.projects.delete(id)
   })
+  localStorage.removeItem(`seamless:journal:${id}`)
 }
 
 export async function duplicateProject(id: string): Promise<ProjectDoc> {

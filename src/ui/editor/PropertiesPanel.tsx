@@ -1,0 +1,105 @@
+import { useState } from 'react'
+import { canvasSize, FORMATS } from '../../model/formats'
+import type { PhotoItem } from '../../model/types'
+import { useEditor, useEditorContext } from './editorContext'
+
+function NumField({
+  label,
+  testId,
+  value,
+  onCommit,
+}: {
+  label: string
+  testId: string
+  value: number
+  onCommit(v: number): void
+}) {
+  const shown = String(Math.round(value * 10) / 10)
+  const [draft, setDraft] = useState<string | null>(null)
+  const commit = () => {
+    if (draft === null) return
+    const v = parseFloat(draft)
+    setDraft(null)
+    if (Number.isFinite(v) && v !== value) onCommit(v)
+  }
+  return (
+    <label className="field">
+      <span>{label}</span>
+      <input
+        data-testid={testId}
+        inputMode="decimal"
+        value={draft ?? shown}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') commit()
+          if (e.key === 'Escape') setDraft(null)
+        }}
+      />
+    </label>
+  )
+}
+
+function ItemProps({ item }: { item: PhotoItem }) {
+  const { store } = useEditorContext()
+  const s = store.getState()
+  const patch = (p: Partial<PhotoItem>) => s.updateItem(item.id, p)
+  return (
+    <>
+      <h2>Photo</h2>
+      <div className="field-grid">
+        <NumField label="X" testId="prop-x" value={item.x} onCommit={(x) => patch({ x })} />
+        <NumField label="Y" testId="prop-y" value={item.y} onCommit={(y) => patch({ y })} />
+        <NumField label="W" testId="prop-w" value={item.width} onCommit={(width) => patch({ width: Math.max(1, width) })} />
+        <NumField label="H" testId="prop-h" value={item.height} onCommit={(height) => patch({ height: Math.max(1, height) })} />
+        <NumField label="Rotate" testId="prop-rotation" value={item.rotation} onCommit={(rotation) => patch({ rotation })} />
+      </div>
+      <h3>Arrange</h3>
+      <div className="btn-row">
+        <button className="btn" data-testid="layer-front" onClick={() => s.reorder(item.id, 'front')}>
+          To front
+        </button>
+        <button className="btn" data-testid="layer-forward" onClick={() => s.reorder(item.id, 'forward')}>
+          Forward
+        </button>
+        <button className="btn" data-testid="layer-backward" onClick={() => s.reorder(item.id, 'backward')}>
+          Backward
+        </button>
+        <button className="btn" data-testid="layer-back" onClick={() => s.reorder(item.id, 'back')}>
+          To back
+        </button>
+      </div>
+      <button className="btn btn--danger btn--block" data-testid="delete-item" onClick={() => s.removeSelected()}>
+        Delete
+      </button>
+    </>
+  )
+}
+
+function ProjectProps() {
+  const doc = useEditor((s) => s.doc)
+  const { width, height } = canvasSize(doc)
+  return (
+    <>
+      <h2>Project</h2>
+      <dl className="facts">
+        <dt>Format</dt>
+        <dd>{FORMATS[doc.format].label}</dd>
+        <dt>Slides</dt>
+        <dd>{doc.slides}</dd>
+        <dt>Canvas</dt>
+        <dd>
+          {width} × {height}px
+        </dd>
+        <dt>Items</dt>
+        <dd>{doc.items.length}</dd>
+      </dl>
+      <p className="panel__hint">Select a photo to edit it. Hold Space and drag to pan, ⌘+scroll to zoom.</p>
+    </>
+  )
+}
+
+export function PropertiesPanel() {
+  const selected = useEditor((s) => (s.selectedIds.length === 1 ? s.doc.items.find((i) => i.id === s.selectedIds[0]) : undefined))
+  return <aside className="panel panel--right">{selected ? <ItemProps key={selected.id} item={selected} /> : <ProjectProps />}</aside>
+}

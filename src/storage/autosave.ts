@@ -3,16 +3,18 @@ import type { EditorStore } from '../store/editorStore'
 
 export function attachAutosave(
   store: EditorStore,
-  opts: { save: (doc: ProjectDoc) => Promise<void>; delayMs?: number },
+  opts: { save: (doc: ProjectDoc) => Promise<void>; journal?: (doc: ProjectDoc) => void; delayMs?: number },
 ): { flush(): Promise<void>; detach(): void } {
   const delay = opts.delayMs ?? 500
   let timer: ReturnType<typeof setTimeout> | undefined
   let dirty = false
+  let inFlight = false
   let chain: Promise<void> = Promise.resolve()
 
   const run = async () => {
     if (!dirty) return
     dirty = false
+    inFlight = true
     const { doc, setSaveStatus } = store.getState()
     setSaveStatus('saving')
     try {
@@ -21,6 +23,8 @@ export function attachAutosave(
     } catch {
       dirty = true
       setSaveStatus('error')
+    } finally {
+      inFlight = false
     }
   }
 
@@ -31,6 +35,11 @@ export function attachAutosave(
     return chain
   }
 
+  const leaving = () => {
+    if (dirty || inFlight) opts.journal?.(store.getState().doc)
+    void flush()
+  }
+
   const unsubscribe = store.subscribe((state, prev) => {
     if (state.doc === prev.doc) return
     dirty = true
@@ -38,11 +47,10 @@ export function attachAutosave(
     timer = setTimeout(() => void flush(), delay)
   })
 
-  const onPageHide = () => void flush()
   const onVisibility = () => {
-    if (document.visibilityState === 'hidden') void flush()
+    if (document.visibilityState === 'hidden') leaving()
   }
-  window.addEventListener('pagehide', onPageHide)
+  window.addEventListener('pagehide', leaving)
   document.addEventListener('visibilitychange', onVisibility)
 
   return {
@@ -51,7 +59,7 @@ export function attachAutosave(
       void flush()
       unsubscribe()
       if (timer !== undefined) clearTimeout(timer)
-      window.removeEventListener('pagehide', onPageHide)
+      window.removeEventListener('pagehide', leaving)
       document.removeEventListener('visibilitychange', onVisibility)
     },
   }

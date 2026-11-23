@@ -4,6 +4,7 @@ import { decodeToBitmap, encodeScaled, isHeic, isSupportedImage } from './decode
 export const FULL_EDGE = 8192
 export const PREVIEW_EDGE = 2048
 export const THUMB_EDGE = 400
+export const PHOTO_ACCEPT = 'image/*,.heic,.heif'
 
 const MAY_HAVE_ALPHA = /^image\/(png|webp|gif)$/i
 const KEEP_AS_IS = /^image\/(jpeg|png|webp)$/i

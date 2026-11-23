@@ -1,6 +1,5 @@
 import { useRef } from 'react'
-
-export const PHOTO_ACCEPT = 'image/*,.heic,.heif'
+import { PHOTO_ACCEPT } from '../../import/importPhotos'
 
 export function NewProjectButtons({ busy, onFiles, onBlank }: { busy: boolean; onFiles(files: File[]): void; onBlank(): void }) {
   const input = useRef<HTMLInputElement>(null)
