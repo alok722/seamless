@@ -50,11 +50,11 @@ function useSpaceHeld() {
   return held
 }
 
-function useSnapOff() {
-  const held = useRef(false)
+function useModifiers() {
+  const held = useRef({ snapOff: false, alt: false })
   useEffect(() => {
     const track = (e: KeyboardEvent | MouseEvent) => {
-      held.current = e.metaKey || e.ctrlKey
+      held.current = { snapOff: e.metaKey || e.ctrlKey, alt: e.altKey }
     }
     window.addEventListener('keydown', track)
     window.addEventListener('keyup', track)
@@ -76,6 +76,7 @@ interface DragState {
   targets: SnapTarget[]
   boxes: Bounds[]
   delta: Konva.Vector2d
+  swap: boolean
 }
 
 interface SnapView {
@@ -98,9 +99,11 @@ export function CanvasView() {
   const stageRef = useRef<Konva.Stage>(null)
   const trRef = useRef<Konva.Transformer>(null)
   const spaceHeld = useSpaceHeld()
-  const snapOff = useSnapOff()
+  const mods = useModifiers()
   const drag = useRef<DragState | null>(null)
   const [guides, setGuides] = useState<SnapView>(NO_SNAP)
+  const [swapId, setSwapId] = useState<string | null>(null)
+  const swapItem = swapId ? doc.items.find((i) => i.id === swapId) : undefined
   const [marquee, setMarquee] = useState<Bounds | null>(null)
   const [menu, setMenu] = useState<{ x: number; y: number; at: { x: number; y: number } } | null>(null)
   const closeMenu = useCallback(() => setMenu(null), [])
@@ -167,6 +170,14 @@ export function CanvasView() {
       return stageRef.current?.find((n: Konva.Node) => n.name() === 'item' && want.has(n.id())) ?? []
     }
     const showGuides = (next: SnapView) => setGuides((cur) => (JSON.stringify(cur) === JSON.stringify(next) ? cur : next))
+    const swapTarget = (id: string) => {
+      const pointer = stageRef.current?.getRelativePointerPosition()
+      const d = store.getState().doc
+      const self = d.items.find((i) => i.id === id)
+      const w = canvasSize(d).width
+      if (!pointer || !self || hitPhotoSlot([self], w, pointer)) return null
+      return hitPhotoSlot(d.items.filter((i) => i.id !== id), w, pointer)
+    }
     return {
       onSelect: (id, additive) => {
         const st = store.getState()
@@ -191,6 +202,7 @@ export function CanvasView() {
         const items = st.doc.items.filter((i) => picked.includes(i.id) && !i.locked && !i.hidden)
         if (!items.length) return
         const ids = items.map((i) => i.id)
+        const self = items[0]
         st.beginGesture()
         drag.current = {
           primary: id,
@@ -200,6 +212,7 @@ export function CanvasView() {
           targets: snapTargets(st.doc, new Set(ids)),
           boxes: snapBoxes(st.doc, new Set(ids)),
           delta: { x: 0, y: 0 },
+          swap: picked.length === 1 && self.kind === 'photo' && !!self.photoId,
         }
       },
       dragBound: (id, pos) => {
@@ -210,7 +223,7 @@ export function CanvasView() {
         if (id === g.primary) {
           let dx = (pos.x - start.x) / k
           let dy = (pos.y - start.y) / k
-          if (snapOff.current) showGuides(NO_SNAP)
+          if (mods.current.snapOff) showGuides(NO_SNAP)
           else {
             const b = g.bounds
             const r = snapWithSpacing({ minX: b.minX + dx, maxX: b.maxX + dx, minY: b.minY + dy, maxY: b.maxY + dy }, g.targets, g.boxes, SNAP_PX / k)
@@ -219,6 +232,7 @@ export function CanvasView() {
             showGuides({ guides: r.guides, spacings: r.spacings })
           }
           g.delta = { x: dx, y: dy }
+          setSwapId(g.swap && !mods.current.alt ? (swapTarget(id)?.id ?? null) : null)
           const proxied = trRef.current?.nodes() ?? []
           for (const n of itemNodes(g.ids)) {
             const s0 = g.start.get(n.id())
@@ -232,21 +246,15 @@ export function CanvasView() {
         if (!g) return
         drag.current = null
         setGuides(NO_SNAP)
+        setSwapId(null)
         const st = store.getState()
         const self = st.doc.items.find((i) => i.id === id)
-        const pointer = stageRef.current?.getRelativePointerPosition()
-        if (alt && pointer && g.ids.length === 1 && self?.kind === 'photo') {
-          const target = hitPhotoSlot(
-            st.doc.items.filter((i) => i.id !== id && !i.hidden),
-            canvasSize(st.doc).width,
-            pointer,
-          )
-          if (target) {
-            itemNodes([id])[0]?.position({ x: self.x + self.width / 2, y: self.y + self.height / 2 })
-            st.endGesture()
-            st.swapPhotos(id, target.id)
-            return
-          }
+        const target = g.swap && !alt ? swapTarget(id) : null
+        if (target && self) {
+          itemNodes([id])[0]?.position({ x: self.x + self.width / 2, y: self.y + self.height / 2 })
+          st.endGesture()
+          st.swapPhotos(id, target.id)
+          return
         }
         const moved = new Set(g.ids)
         st.updateGesture((d) => {
@@ -259,7 +267,7 @@ export function CanvasView() {
         st.endGesture()
       },
     }
-  }, [store, pickPhotoFor, snapOff])
+  }, [store, pickPhotoFor, mods])
 
   const startMarquee = (additive: boolean) => {
     const stage = stageRef.current
@@ -445,6 +453,20 @@ export function CanvasView() {
         <Layer listening={false}>
           <SlideGuides width={width} height={height} slides={doc.slides} scale={vp.scale} strip={strip} />
           <SnapGuides guides={guides.guides} spacings={guides.spacings} width={width} height={height} scale={vp.scale} />
+          {swapItem && (
+            <Rect
+              name="swap-target"
+              x={swapItem.x + swapItem.width / 2}
+              y={swapItem.y + swapItem.height / 2}
+              offsetX={swapItem.width / 2}
+              offsetY={swapItem.height / 2}
+              width={swapItem.width}
+              height={swapItem.height}
+              rotation={swapItem.rotation}
+              stroke={colors.accent}
+              strokeWidth={3 / vp.scale}
+            />
+          )}
           {marquee && (
             <>
               <Rect x={marquee.minX} y={marquee.minY} width={marquee.maxX - marquee.minX} height={marquee.maxY - marquee.minY} fill={colors.accent} opacity={0.08} />

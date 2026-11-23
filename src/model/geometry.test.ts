@@ -125,3 +125,11 @@ test('hitPhotoSlot skips hidden frames', () => {
   const hidden = item({ id: 'hidden', x: 0, y: 0, width: 200, height: 200, hidden: true })
   expect(hitPhotoSlot([below, hidden], 1080, { x: 100, y: 100 })?.id).toBe('below')
 })
+
+test('hitPhotoSlot never returns a locked frame and does not reach through it', () => {
+  const below = item({ id: 'below', x: 0, y: 0, width: 200, height: 200 })
+  const locked = item({ id: 'locked', x: 0, y: 0, width: 200, height: 200, locked: true })
+  expect(hitPhotoSlot([locked], 1080, { x: 100, y: 100 })).toBeNull()
+  expect(hitPhotoSlot([below, locked], 1080, { x: 100, y: 100 })).toBeNull()
+  expect(hitPhotoSlot([locked, below], 1080, { x: 100, y: 100 })?.id).toBe('below')
+})

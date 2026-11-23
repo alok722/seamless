@@ -81,6 +81,12 @@ export function useShortcuts(store: EditorStore, viewport: ViewportStore, enable
         s.removeSelected()
       } else if (e.key === 'Escape') {
         s.select([])
+      } else if (!mod && e.key === 'Enter' && !(e.target instanceof HTMLButtonElement)) {
+        const only = s.selectedIds.length === 1 ? s.doc.items.find((i) => i.id === s.selectedIds[0]) : undefined
+        if (only?.kind === 'photo' && only.photoId) {
+          e.preventDefault()
+          s.setCropId(only.id)
+        }
       } else if (!mod && ARROWS[e.key] && s.selectedIds.length) {
         e.preventDefault()
         const step = e.shiftKey ? 10 : 1

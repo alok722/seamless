@@ -179,11 +179,13 @@ test('4 to 3 slides parks items, exports 3 slides and a parked item drags back',
   const from = await itemCenterOnScreen(page, parked)
   const scale = await page.evaluate(() => (window as unknown as { __editorViewport: { scale: number } }).__editorViewport.scale)
   const dx = (after.items[parked].x - 2 * 1080) * scale
+  await page.keyboard.down('Alt')
   await page.mouse.move(from.x, from.y)
   await page.mouse.down()
   await page.mouse.move(from.x - dx / 2, from.y, { steps: 5 })
   await page.mouse.move(from.x - dx, from.y, { steps: 5 })
   await page.mouse.up()
+  await page.keyboard.up('Alt')
   await expect.poll(async () => (await doc(page)).items[parked].x).toBeLessThan(3 * 1080)
 })
 

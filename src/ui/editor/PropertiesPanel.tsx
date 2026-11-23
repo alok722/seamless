@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Crop, FlipHorizontal2, Group, Lock, LockOpen, Replace, Shuffle, Ungroup } from 'lucide-react'
+import { FlipHorizontal2, Group, Lock, LockOpen, Move, Replace, Shuffle, Ungroup } from 'lucide-react'
 import { useShallow } from 'zustand/react/shallow'
 import { canvasSize, FORMATS } from '../../model/formats'
 import type { FrameStyle, Mask, PhotoItem, ProjectDoc, ShapeItem, StickerItem } from '../../model/types'
@@ -140,13 +140,22 @@ function ItemProps({ item }: { item: PhotoItem }) {
     <>
       <h2>Photo</h2>
       <div className="btn-row btn-row--tight">
-        <button className="btn" data-testid="prop-crop" disabled={!item.photoId} onClick={() => s.setCropId(item.id)} title="Crop (double-click the photo)">
-          <Crop size={15} strokeWidth={1.75} /> Crop
+        <button
+          className="btn"
+          data-testid="prop-reposition"
+          disabled={!item.photoId}
+          onClick={() => s.setCropId(item.id)}
+          title="Pan and zoom the photo inside its frame (or double-click the photo, or press Enter)"
+        >
+          <Move size={15} strokeWidth={1.75} /> Reposition
         </button>
         <button className="btn" data-testid="prop-replace" onClick={() => pickPhotoFor(item.id)}>
           <Replace size={15} strokeWidth={1.75} /> {item.photoId ? 'Replace' : 'Add photo'}
         </button>
       </div>
+      <p className="panel__hint" data-testid="swap-hint">
+        Drag a photo onto another to swap them. Hold Alt to move it freely.
+      </p>
       <FillEmptyButton />
       <div className="field-grid">
         <NumField label="X" testId="prop-x" value={item.x} onCommit={(x) => patch({ x })} />

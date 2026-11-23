@@ -91,7 +91,7 @@ export function hitPhotoSlot(items: Item[], canvasWidth: number, p: { x: number;
     const dy = p.y - (it.y + it.height / 2)
     const lx = dx * Math.cos(rad) - dy * Math.sin(rad)
     const ly = dx * Math.sin(rad) + dy * Math.cos(rad)
-    if (Math.abs(lx) <= it.width / 2 && Math.abs(ly) <= it.height / 2) return it
+    if (Math.abs(lx) <= it.width / 2 && Math.abs(ly) <= it.height / 2) return it.locked ? null : it
   }
   return null
 }
