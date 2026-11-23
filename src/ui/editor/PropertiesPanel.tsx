@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { FlipHorizontal2, Group, Lock, LockOpen, Move, Replace, Shuffle, Ungroup } from 'lucide-react'
 import { useShallow } from 'zustand/react/shallow'
 import { canvasSize, FORMATS } from '../../model/formats'
-import type { FrameStyle, Mask, PhotoItem, ProjectDoc, ShapeItem, StickerItem } from '../../model/types'
+import type { Mask, PhotoItem, ProjectDoc, ShapeItem, StickerItem } from '../../model/types'
 import { maskPath } from '../../render/masks'
 import { canRecolor } from '../../stickers/builtin'
 import { MiniCanvas } from '../MiniCanvas'
@@ -12,6 +12,7 @@ import { AdjustPanel } from './AdjustPanel'
 import { useEditor, useEditorContext } from './editorContext'
 import { ColorField } from './fields/ColorField'
 import { FillEmptyButton } from './FillEmptyButton'
+import { FRAME_STYLES, framePreview } from './frames'
 import { SliderField } from './fields/SliderField'
 import { TextProps } from './TextProps'
 
@@ -87,15 +88,9 @@ const MASK_PREVIEWS = MASKS.map(({ mask }) => (ctx: CanvasRenderingContext2D, w:
   ctx.fill(maskPath(mask, w - 8, h - 8, mask.kind === 'rect' ? 4 : 0))
 })
 
-const FRAMES: { id: FrameStyle; label: string }[] = [
-  { id: 'none', label: 'None' },
-  { id: 'print', label: 'Print' },
-  { id: 'polaroid', label: 'Polaroid' },
-  { id: 'keyline', label: 'Keyline' },
-  { id: 'line', label: 'Line' },
-  { id: 'film', label: 'Film' },
-  { id: 'filmstrip', label: 'Filmstrip' },
-]
+const FRAME_PREVIEWS = FRAME_STYLES.map((f) =>
+  framePreview({ frame: f.id, mask: { kind: 'rect' }, width: 400, height: f.id === 'negative' || f.id === 'film' ? 320 : 480, borderColor: f.id === 'line' ? '#1c1c1c' : '#ffffff', shadow: null }, 4),
+)
 
 const PHOTO_SHADOW = { color: 'rgba(0,0,0,0.28)', blur: 24, offsetY: 10 }
 
@@ -182,9 +177,10 @@ function ItemProps({ item }: { item: PhotoItem }) {
       </div>
       <h3>Frame</h3>
       <div className="frame-grid" role="group" aria-label="Frame style">
-        {FRAMES.map((f) => (
-          <button key={f.id} className="chip" data-testid={`prop-frame-${f.id}`} aria-pressed={item.frame === f.id} onClick={() => s.updateItems([item.id], { frame: f.id })}>
-            {f.label}
+        {FRAME_STYLES.map((f, i) => (
+          <button key={f.id} className="frame-choice" data-testid={`prop-frame-${f.id}`} title={f.label} aria-pressed={item.frame === f.id} onClick={() => s.updateItems([item.id], { frame: f.id })}>
+            <MiniCanvas width={40} height={44} draw={FRAME_PREVIEWS[i]} />
+            <span>{f.label}</span>
           </button>
         ))}
       </div>

@@ -1812,6 +1812,7 @@ button.topnav__link:disabled {
 .segmented--full .segmented__item {
   flex: 1;
   justify-content: center;
+  padding-inline: 4px;
 }
 
 .sticker-grid {
@@ -2249,9 +2250,69 @@ button.topnav__link:disabled {
 }
 
 .frame-grid {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
   gap: 4px;
+}
+
+.frame-choice,
+.frame-preset {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--muted);
+  font: inherit;
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.frame-choice {
+  padding: 4px 1px 5px;
+  font-size: 10px;
+}
+
+.frame-choice canvas,
+.frame-preset canvas {
+  border-radius: 6px;
+  background: #ebe6de;
+}
+
+.frame-choice span,
+.frame-preset span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.frame-choice:hover,
+.frame-preset:hover {
+  border-color: var(--line-strong);
+  color: var(--text);
+}
+
+.frame-choice[aria-pressed='true'] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+  color: var(--text);
+}
+
+.frame-presets {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.frame-preset {
+  padding: 5px 3px 6px;
+  font-size: 11px;
 }
 
 .chips--looks {

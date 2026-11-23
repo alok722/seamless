@@ -130,6 +130,32 @@ export function frameInsets(frame: FrameStyle, w: number, h: number): Insets {
     }
     case 'filmstrip':
       return h >= w ? { l: 0.14 * w, r: 0.14 * w, t: 0.03 * h, b: 0.03 * h } : { l: 0.03 * w, r: 0.03 * w, t: 0.14 * h, b: 0.14 * h }
+    case 'negative':
+      return h > w ? { l: 0.16 * w, r: 0.16 * w, t: 0.045 * h, b: 0.045 * h } : { l: 0.045 * w, r: 0.045 * w, t: 0.16 * h, b: 0.16 * h }
+    case 'tape': {
+      const p = 0.1 * m
+      return { l: p, t: p, r: p, b: p }
+    }
+    case 'corners': {
+      const p = 0.03 * m
+      return { l: p, t: p, r: p, b: p }
+    }
+    case 'matte': {
+      const p = 0.14 * m
+      return { l: p, t: p, r: p, b: p }
+    }
+    case 'stamp': {
+      const p = 0.09 * m
+      return { l: p, t: p, r: p, b: p }
+    }
+    case 'card': {
+      const p = 0.05 * m
+      return { l: p, t: p, r: p, b: p }
+    }
+    case 'instant': {
+      const s = 0.06 * w
+      return { l: s, t: s, r: s, b: Math.min(0.45 * h, Math.max(2.6 * s, h - w + s)) }
+    }
     default:
       return { l: 0, t: 0, r: 0, b: 0 }
   }
