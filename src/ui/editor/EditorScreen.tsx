@@ -10,7 +10,9 @@ import { addPhotos, deletePhoto, getPhotos } from '../../storage/photosRepo'
 import { clearJournal, newerOf, readJournal, writeJournal } from '../../storage/journal'
 import { getProject, saveExistingProject, saveThumb } from '../../storage/projectsRepo'
 import { createEditorStore } from '../../store/editorStore'
+import { withImportProgress } from '../importProgress'
 import { notifyFailures, useNotices } from '../notices'
+import { ImportPill } from './ImportPill'
 import { CanvasView } from './CanvasView'
 import { EditorContext, type EditorContextValue } from './editorContext'
 import { ExportDialog } from './ExportDialog'
@@ -102,7 +104,9 @@ function EditorLoaded({ initialDoc, initialPhotos }: { initialDoc: ProjectDoc; i
       photos,
       images,
       addFiles: async (files) => {
-        const { photos: added, failed } = await importFiles(files, store.getState().doc.id)
+        const { photos: added, failed } = await withImportProgress(files.length, (onProgress) =>
+          importFiles(files, store.getState().doc.id, onProgress),
+        )
         notifyFailures(failed)
         if (!added.length) return added
         try {
@@ -137,6 +141,7 @@ function EditorLoaded({ initialDoc, initialPhotos }: { initialDoc: ProjectDoc; i
           </main>
           <PropertiesPanel />
         </div>
+        <ImportPill />
         {exporting && <ExportDialog onClose={() => setExporting(false)} />}
       </div>
     </EditorContext.Provider>

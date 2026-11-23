@@ -15,7 +15,7 @@ async function loadFull(id: string): Promise<ImageBitmap> {
 export function ExportDialog({ onClose }: { onClose(): void }) {
   const doc = useEditor((s) => s.doc)
   const [type, setType] = useState<'jpeg' | 'png'>('jpeg')
-  const [quality, setQuality] = useState(0.92)
+  const [quality, setQuality] = useState(0.95)
   const [progress, setProgress] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const busy = progress !== null
@@ -55,6 +55,11 @@ export function ExportDialog({ onClose }: { onClose(): void }) {
         <h2 id="export-title">Export ZIP</h2>
         <p className="panel__hint">
           {doc.slides} slide{doc.slides === 1 ? '' : 's'}, named 01–{String(doc.slides).padStart(2, '0')} in posting order.
+        </p>
+        <p className="export-note" data-testid="export-ig-note">
+          {type === 'jpeg'
+            ? "Instagram-ready: 1080 px wide (Instagram's maximum), sRGB, quality lowered only if a slide would exceed 8 MB."
+            : 'PNG is lossless and larger; Instagram converts it to JPEG on upload. JPEG is recommended.'}
         </p>
         <label className="field">
           <span>Format</span>

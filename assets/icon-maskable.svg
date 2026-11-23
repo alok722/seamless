@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#111114"/>
+  <defs>
+    <clipPath id="panels">
+      <rect x="128" y="180" width="80" height="152" rx="11"/>
+      <rect x="216" y="180" width="80" height="152" rx="11"/>
+      <rect x="304" y="180" width="80" height="152" rx="11"/>
+    </clipPath>
+  </defs>
+  <g clip-path="url(#panels)">
+    <rect x="120" y="170" width="272" height="172" fill="#f2f2f4"/>
+    <path d="M120 288 C158 252 190 242 222 260 S286 288 316 258 S366 232 392 244 V342 H120Z" fill="#4ea1ff"/>
+    <path d="M120 310 C166 292 204 298 242 306 S326 304 392 290 V342 H120Z" fill="#0a6cdb"/>
+  </g>
+</svg>

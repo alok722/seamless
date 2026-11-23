@@ -1,15 +1,26 @@
 import { ArrowLeft } from 'lucide-react'
 import { Link } from 'wouter'
+import { BrandMark } from '../BrandMark'
+import { useTitle } from '../useTitle'
 
 export function TemplateBrowserScreen() {
+  useTitle('Templates')
   return (
     <div className="page">
-      <header className="home__bar">
-        <Link href="/" className="btn btn--ghost">
-          <ArrowLeft size={16} strokeWidth={1.75} /> Back
-        </Link>
+      <header className="topnav">
+        <div className="topnav__inner">
+          <Link href="/" className="brand" aria-label="Seamless home">
+            <BrandMark />
+            <span className="brand__name">Seamless</span>
+          </Link>
+          <Link href="/" className="topnav__link">
+            <ArrowLeft size={15} strokeWidth={2} /> All projects
+          </Link>
+        </div>
       </header>
-      <h1 className="home__title">Templates</h1>
+      <main className="home__main">
+        <h1 className="compose__title">Templates</h1>
+      </main>
     </div>
   )
 }

@@ -1,19 +1,54 @@
 import { expect, test } from '@playwright/test'
-import { newProjectWith, resetDb } from './helpers'
+import { newProjectWith, resetDb, state } from './helpers'
 
 test.beforeEach(async ({ page }) => {
   await resetDb(page)
+  await page.evaluate(() => localStorage.removeItem('seamless:new-format'))
 })
 
-test('home shows the hero drop card', async ({ page }) => {
-  await expect(page.getByText('Create your carousel')).toBeVisible()
+test('home shows the new carousel drop zone', async ({ page }) => {
+  await expect(page.getByRole('heading', { name: 'New carousel' })).toBeVisible()
   await expect(page.getByTestId('new-with-photos')).toBeVisible()
   await expect(page.getByTestId('new-from-template')).toBeVisible()
   await expect(page.getByTestId('new-blank')).toBeVisible()
+  await expect(page.getByTestId('project-card')).toHaveCount(0)
 })
 
-test('empty home shows three getting-started tiles', async ({ page }) => {
-  await expect(page.getByTestId('empty-tile')).toHaveCount(3)
+test('home shows import progress while importing', async ({ page }) => {
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByTestId('new-with-photos').click()
+  await (await chooser).setFiles(['tests/fixtures/big.jpg', 'tests/fixtures/big.jpg', 'tests/fixtures/red.jpg'])
+  await expect(page.getByTestId('import-progress')).toContainText('of 3')
+  await expect(page).toHaveURL(/\/p\//)
+})
+
+test("format picker sets the new project's format", async ({ page }) => {
+  await page.getByTestId('format-square').click()
+  await expect(page.getByTestId('format-square')).toHaveAttribute('aria-checked', 'true')
+  await page.getByTestId('new-blank').click()
+  await expect(page).toHaveURL(/\/p\//)
+  expect((await state(page)).doc.format).toBe('square')
+  await page.goto('/')
+  await expect(page.getByTestId('format-square')).toHaveAttribute('aria-checked', 'true')
+})
+
+test('project filter narrows the list', async ({ page }) => {
+  for (const name of ['Goa', 'Party']) {
+    await page.getByTestId('new-blank').click()
+    await expect(page).toHaveURL(/\/p\//)
+    await page.goto('/')
+    await page.getByTestId('card-rename').first().click()
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.type(name)
+    await page.keyboard.press('Enter')
+    await expect(page.getByText(name, { exact: true })).toBeVisible()
+  }
+  await expect(page.getByTestId('project-card')).toHaveCount(2)
+  await page.getByTestId('project-filter').fill('go')
+  await expect(page.getByTestId('project-card')).toHaveCount(1)
+  await expect(page.getByTestId('project-card')).toContainText('Goa')
+  await page.getByTestId('project-filter').fill('zzz')
+  await expect(page.getByText('No projects match')).toBeVisible()
 })
 
 test('theme toggle persists across reload', async ({ page }) => {
@@ -75,4 +110,34 @@ test('escape cancels rename', async ({ page }) => {
   await expect(page.getByText('Untitled', { exact: true })).toBeVisible()
   await page.reload()
   await expect(page.getByText('Untitled', { exact: true })).toBeVisible()
+})
+
+test('window title follows the screen', async ({ page }) => {
+  await expect(page).toHaveTitle('Seamless')
+  await page.getByTestId('new-blank').click()
+  await expect(page).toHaveTitle('Untitled · Seamless')
+  await page.goto('/templates')
+  await expect(page).toHaveTitle('Templates · Seamless')
+})
+
+test('format picker is one tab stop and moves with arrow keys', async ({ page }) => {
+  await page.getByTestId('format-portrait').focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(page.getByTestId('format-square')).toHaveAttribute('aria-checked', 'true')
+  await expect(page.getByTestId('format-square')).toBeFocused()
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('ArrowLeft')
+  await expect(page.getByTestId('format-landscape')).toHaveAttribute('aria-checked', 'true')
+  await expect(page.getByTestId('format-portrait')).toHaveAttribute('tabindex', '-1')
+  await expect(page.getByTestId('format-landscape')).toHaveAttribute('tabindex', '0')
+})
+
+test('dragging something that is not a file does not arm the drop zone', async ({ page }) => {
+  const dt = await page.evaluateHandle(() => {
+    const d = new DataTransfer()
+    d.setData('text/plain', 'hello')
+    return d
+  })
+  await page.dispatchEvent('[data-testid="home"]', 'dragenter', { dataTransfer: dt })
+  await expect(page.getByTestId('dropzone')).not.toHaveClass(/dropzone--over/)
 })

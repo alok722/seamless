@@ -109,3 +109,15 @@ test('transparent WebP keeps alpha', async () => {
   octx.drawImage(bmp, 0, 0)
   expect(octx.getImageData(bmp.width - 2, 5, 1, 1).data[3]).toBe(0)
 })
+
+test('importFiles reports progress per file including failures', async () => {
+  const seen: { done: number; total: number; name: string; ok: boolean }[] = []
+  await importFiles([await fx('notes.pdf', 'application/pdf'), await fx('red.jpg'), await fx('corrupt.jpg')], 'p', (p) =>
+    seen.push({ done: p.done, total: p.total, name: p.name, ok: !!p.photo }),
+  )
+  expect(seen).toEqual([
+    { done: 1, total: 3, name: 'notes.pdf', ok: false },
+    { done: 2, total: 3, name: 'red.jpg', ok: true },
+    { done: 3, total: 3, name: 'corrupt.jpg', ok: false },
+  ])
+})

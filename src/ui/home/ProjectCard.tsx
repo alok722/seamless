@@ -2,14 +2,23 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { Copy, Pencil, Trash2 } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Link } from 'wouter'
-import { FORMATS } from '../../model/formats'
+import { FORMATS, SLIDE_WIDTH } from '../../model/formats'
 import type { ProjectDoc } from '../../model/types'
 import { BlobImage } from '../BlobImage'
 import { useNotices } from '../notices'
 import { deleteProject, duplicateProject, getThumb, renameProject } from '../../storage/projectsRepo'
+import { editedAgo } from './time'
 
-function edited(ts: number) {
-  return new Date(ts).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+function StripPreview({ project, thumb }: { project: ProjectDoc; thumb: Blob | undefined }) {
+  const ratio = `${project.slides * SLIDE_WIDTH} / ${FORMATS[project.format].height}`
+  return (
+    <span className="pcard__strip" style={{ aspectRatio: ratio }}>
+      {thumb ? <BlobImage blob={thumb} /> : <span className="pcard__blank" />}
+      {Array.from({ length: project.slides - 1 }, (_, i) => (
+        <span key={i} className="pcard__cut" style={{ left: `${((i + 1) / project.slides) * 100}%` }} />
+      ))}
+    </span>
+  )
 }
 
 export function ProjectCard({ project }: { project: ProjectDoc }) {
@@ -25,14 +34,15 @@ export function ProjectCard({ project }: { project: ProjectDoc }) {
   }
 
   return (
-    <div className="card" data-testid="project-card">
-      <Link href={`/p/${project.id}`} className="card__thumb">
-        {thumb ? <BlobImage blob={thumb} /> : <span className="card__placeholder">{project.slides} slides</span>}
+    <article className="pcard" data-testid="project-card">
+      <Link href={`/p/${project.id}`} className="pcard__media" aria-label={`Open ${project.name}`}>
+        <StripPreview project={project} thumb={thumb} />
       </Link>
-      <div className="card__body">
+      <div className="pcard__body">
+        <div className="pcard__text">
         {renaming ? (
           <input
-            className="card__rename"
+            className="pcard__rename"
             defaultValue={project.name}
             autoFocus
             onFocus={(e) => {
@@ -49,16 +59,17 @@ export function ProjectCard({ project }: { project: ProjectDoc }) {
             }}
           />
         ) : (
-          <Link href={`/p/${project.id}`} className="card__name">
+          <Link href={`/p/${project.id}`} className="pcard__name">
             {project.name}
           </Link>
         )}
-        <div className="card__meta">
-          {project.slides} × {FORMATS[project.format].label} · {edited(project.modifiedAt)}
+        <div className="pcard__meta">
+          {project.slides} slide{project.slides === 1 ? '' : 's'} · {FORMATS[project.format].label} · {editedAgo(project.modifiedAt)}
         </div>
-        <div className="card__actions">
+        </div>
+        <div className="pcard__actions">
           <button className="btn btn--ghost btn--icon" data-testid="card-rename" aria-label="Rename" title="Rename" onClick={() => setRenaming(true)}>
-            <Pencil size={15} strokeWidth={1.75} />
+            <Pencil size={16} strokeWidth={1.75} />
           </button>
           <button
             className="btn btn--ghost btn--icon"
@@ -71,7 +82,7 @@ export function ProjectCard({ project }: { project: ProjectDoc }) {
               )
             }
           >
-            <Copy size={15} strokeWidth={1.75} />
+            <Copy size={16} strokeWidth={1.75} />
           </button>
           <button
             className="btn btn--ghost btn--icon btn--danger"
@@ -82,10 +93,10 @@ export function ProjectCard({ project }: { project: ProjectDoc }) {
               if (window.confirm(`Delete "${project.name}"? This cannot be undone.`)) void deleteProject(project.id)
             }}
           >
-            <Trash2 size={15} strokeWidth={1.75} />
+            <Trash2 size={16} strokeWidth={1.75} />
           </button>
         </div>
       </div>
-    </div>
+    </article>
   )
 }

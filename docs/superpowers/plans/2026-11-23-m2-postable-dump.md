@@ -157,6 +157,49 @@ Page structure (spec §7.1):
 
 ---
 
+### Task 1b: Home redesign v2, import progress, Instagram-ready export
+
+Added on 2026-11-23 after the owner saw Task 1. The owner said the reference was only a starting point and asked for:
+- a beautiful, minimal, enterprise-quality home page that does not feel machine-made, with good contrast
+- visible upload (import) progress
+- export settings that give Instagram the highest-quality upload it accepts
+
+Design (builder's call, owner to judge):
+- **Font and contrast:** UI font is Inter Variable (`@fontsource-variable/inter`, OFL, bundled), with tabular numbers for counts. Every text colour meets WCAG AA (4.5:1) on its background. `--faint` is reserved for borders and decoration, never body text.
+- **Colour:** an ink-black primary, plus one blue accent used only for focus, selection and progress: light `#0a6cdb`, dark `#4ea1ff`.
+- **No generic layout:** no feature-tile rows or icon-tile marketing blocks (the three getting-started tiles are removed).
+- **The new-carousel drop zone is the product's own idea:**
+  - a panoramic strip of slide frames joined edge to edge, with dashed cut lines and slide numbers
+  - a soft continuous gradient running across every cut
+  - a format segmented control (Portrait 4:5, Square 1:1, Story 9:16, Landscape 1.91:1) that reshapes the strip live and sets the new project's format
+  - drop and browse, then "Start from a template" and "Blank canvas"
+- **Drag over:** the accent outline appears and the copy reads "Release to import N photos".
+- **During import:** the strip shows "Importing k of N", the current file name, a progress bar and each photo's thumbnail as it finishes.
+- **Projects:**
+  - "Recent" heading with a count and a name filter
+  - wide cards whose thumbnail is the panorama strip with slide-cut overlays
+  - name, "6 slides · Portrait", and relative time ("Edited 2 hours ago")
+  - icon actions revealed on hover or focus
+- **Editor:** importing shows a floating progress pill ("Importing 3 of 10") at the bottom centre.
+- **Install hint and footer:** the install hint becomes a quiet footer line: storage status and "Stored on this Mac · works offline".
+
+Interfaces:
+- `importFiles(files, projectId, onProgress?: (p: { done: number; total: number; name: string; photo?: PhotoRecord }) => void)`
+- `useImportProgress` zustand store: `{ active, done, total, name, thumbs: Blob[] }` with `start(total)`, `step(p)` and `finish()`
+- `createProjectFromFiles(files, format = 'portrait')`
+- `exportZip` options gain `maxBytes` (default `8 * 1024 * 1024`). For JPEG, a slide over the limit is re-encoded at quality −0.05 per step, down to a floor of 0.8. 2D contexts are created with `{ colorSpace: 'srgb' }`.
+- The export dialog defaults to JPEG at 95%, with the note "Instagram-ready: 1080 px wide (Instagram's maximum), sRGB, under 8 MB per slide".
+
+Tests:
+- unit: `importFiles reports progress per file including failures`
+- browser: `exportZip re-encodes a slide above maxBytes`
+- e2e: `home shows import progress while importing` (assert `import-progress` visible with "of 3")
+- e2e: `format picker sets the new project's format`
+- e2e: `project filter narrows the list`
+- update `home.spec` for the removed tiles
+
+---
+
 ### Task 2: Schema v2, migration and shared drawing module
 
 **Files:**

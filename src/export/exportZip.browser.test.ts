@@ -106,3 +106,21 @@ test('exportZip names the slide when a photo cannot be loaded', async () => {
     exportZip(d, () => Promise.reject(new Error('gone')), { type: 'png', quality: 1 }),
   ).rejects.toThrow('Could not load a photo on slide 2')
 })
+
+async function noiseBitmap() {
+  const c = new OffscreenCanvas(1080, 1350)
+  const ctx = c.getContext('2d')!
+  const img = ctx.createImageData(1080, 1350)
+  for (let i = 0; i < img.data.length; i++) img.data[i] = (i * 2654435761) % 251
+  ctx.putImageData(img, 0, 0)
+  return createImageBitmap(c)
+}
+
+test('exportZip re-encodes a slide above maxBytes', async () => {
+  const d = { ...createProject({ slides: 1 }), items: [item({ photoId: 'n', x: 0, y: 0, width: 1080, height: 1350 })] }
+  const big = await exportZip(d, noiseBitmap, { type: 'jpeg', quality: 0.95 })
+  const size = unzipSync(new Uint8Array(await big.arrayBuffer()))['01.jpg'].length
+  const capped = await exportZip(d, noiseBitmap, { type: 'jpeg', quality: 0.95, maxBytes: Math.floor(size * 0.8) })
+  const cappedSize = unzipSync(new Uint8Array(await capped.arrayBuffer()))['01.jpg'].length
+  expect(cappedSize).toBeLessThanOrEqual(Math.floor(size * 0.8))
+})

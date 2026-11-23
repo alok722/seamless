@@ -1,39 +1,68 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { GalleryHorizontal } from 'lucide-react'
+import { Search, ShieldCheck } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { useLocation } from 'wouter'
+import { Link, useLocation } from 'wouter'
+import { FORMATS } from '../../model/formats'
 import { createProject } from '../../model/project'
+import type { Format } from '../../model/types'
+import { BrandMark } from '../BrandMark'
+import { useTitle } from '../useTitle'
+import { useImportProgress, withImportProgress } from '../importProgress'
 import { useNotices } from '../notices'
 import { usePersistence } from '../persistence'
 import { listProjects, saveProject } from '../../storage/projectsRepo'
 import { ThemeToggle } from '../ThemeToggle'
-import { EmptyTiles } from './EmptyTiles'
-import { HeroDrop } from './HeroDrop'
+import { NewCarousel } from './NewCarousel'
 import { ProjectCard } from './ProjectCard'
 import { createProjectFromFiles } from './createFromPhotos'
+
+const FORMAT_KEY = 'seamless:new-format'
+
+function readFormat(): Format {
+  try {
+    const v = localStorage.getItem(FORMAT_KEY)
+    return v && v in FORMATS ? (v as Format) : 'portrait'
+  } catch {
+    return 'portrait'
+  }
+}
+
+function fileCount(e: React.DragEvent) {
+  return [...e.dataTransfer.items].filter((i) => i.kind === 'file').length
+}
 
 export function HomeScreen() {
   const projects = useLiveQuery(listProjects)
   const [, navigate] = useLocation()
-  const [busy, setBusy] = useState(false)
+  const busy = useImportProgress((s) => s.active)
   const [dragging, setDragging] = useState(false)
+  const [dragCount, setDragCount] = useState(0)
+  const [format, setFormatState] = useState<Format>(readFormat)
+  const [filter, setFilter] = useState('')
   const depth = useRef(0)
   const persisted = usePersistence((s) => s.persisted)
+  useTitle(null)
+
+  const setFormat = (f: Format) => {
+    setFormatState(f)
+    try {
+      localStorage.setItem(FORMAT_KEY, f)
+    } catch {
+      return
+    }
+  }
 
   const startWithFiles = async (files: File[]) => {
-    setBusy(true)
     try {
-      const id = await createProjectFromFiles(files)
+      const id = await withImportProgress(files.length, (onProgress) => createProjectFromFiles(files, format, onProgress))
       if (id) navigate(`/p/${id}`)
     } catch (err) {
       useNotices.getState().push(`Could not create project: ${err instanceof Error ? err.message : String(err)}`)
-    } finally {
-      setBusy(false)
     }
   }
 
   const startBlank = async () => {
-    const doc = createProject()
+    const doc = createProject({ format })
     try {
       await saveProject(doc)
       navigate(`/p/${doc.id}`)
@@ -42,16 +71,24 @@ export function HomeScreen() {
     }
   }
 
+  const q = filter.trim().toLowerCase()
+  const shown = projects?.filter((p) => !q || p.name.toLowerCase().includes(q)) ?? []
+
   return (
     <div
       className="home"
       data-testid="home"
-      onDragEnter={() => {
+      onDragEnter={(e) => {
+        if (!e.dataTransfer.types.includes('Files')) return
         depth.current++
-        if (!busy) setDragging(true)
+        if (!busy) {
+          setDragging(true)
+          setDragCount(fileCount(e))
+        }
       }}
       onDragOver={(e) => e.preventDefault()}
-      onDragLeave={() => {
+      onDragLeave={(e) => {
+        if (!e.dataTransfer.types.includes('Files')) return
         depth.current = Math.max(0, depth.current - 1)
         if (depth.current === 0) setDragging(false)
       }}
@@ -63,43 +100,70 @@ export function HomeScreen() {
         if (files.length && !busy) void startWithFiles(files)
       }}
     >
-      <header className="home__bar">
-        <div className="home__brand">
-          <span className="home__mark">
-            <GalleryHorizontal size={18} strokeWidth={1.75} />
-          </span>
-          Seamless
+      <header className="topnav">
+        <div className="topnav__inner">
+          <Link href="/" className="brand" aria-label="Seamless home">
+            <BrandMark />
+            <span className="brand__name">Seamless</span>
+          </Link>
+          <nav className="topnav__nav">
+            <Link href="/templates" className="topnav__link">
+              Templates
+            </Link>
+            <ThemeToggle />
+          </nav>
         </div>
-        <ThemeToggle />
       </header>
-      <section className="home__hero">
-        <HeroDrop busy={busy} dragging={dragging} onFiles={(f) => void startWithFiles(f)} onBlank={() => void startBlank()} />
-        {persisted === false && (
-          <p className="home__hint" data-testid="install-hint">
-            Install the app (⊕ in Chrome's address bar) so your projects are protected from browser cleanup.
-          </p>
-        )}
-      </section>
-      {projects && (
-        <section className="home__section">
-          {projects.length === 0 ? (
-            <>
-              <h2 className="home__title">Seamless carousels in three steps</h2>
-              <p className="home__lead">Photo dumps that swipe like one continuous panorama. Everything stays on this Mac.</p>
-              <EmptyTiles />
-            </>
-          ) : (
-            <>
-              <h2 className="home__title">Your projects</h2>
-              <div className="home__grid">
-                {projects.map((p) => (
+
+      <main className="home__main">
+        <NewCarousel
+          format={format}
+          onFormat={setFormat}
+          dragging={dragging}
+          dragCount={dragCount}
+          onFiles={(f) => void startWithFiles(f)}
+          onBlank={() => void startBlank()}
+        />
+
+        {projects && projects.length > 0 && (
+          <section className="recent" aria-labelledby="recent-title">
+            <div className="recent__head">
+              <h2 className="recent__title" id="recent-title">
+                Recent <span className="recent__count">{projects.length}</span>
+              </h2>
+              <label className="search">
+                <Search size={15} strokeWidth={2} aria-hidden="true" />
+                <input
+                  type="search"
+                  placeholder="Filter projects"
+                  aria-label="Filter projects"
+                  data-testid="project-filter"
+                  value={filter}
+                  onChange={(e) => setFilter(e.target.value)}
+                />
+              </label>
+            </div>
+            {shown.length ? (
+              <div className="recent__grid">
+                {shown.map((p) => (
                   <ProjectCard key={p.id} project={p} />
                 ))}
               </div>
-            </>
-          )}
-        </section>
-      )}
+            ) : (
+              <p className="recent__empty">No projects match “{filter.trim()}”.</p>
+            )}
+          </section>
+        )}
+      </main>
+
+      <footer className="home__foot">
+        <ShieldCheck size={14} strokeWidth={2} aria-hidden="true" />
+        {persisted === false ? (
+          <span data-testid="install-hint">Install Seamless from Chrome's address bar (⊕) so the browser never clears your projects.</span>
+        ) : (
+          <span>Projects are stored on this Mac and work offline.</span>
+        )}
+      </footer>
     </div>
   )
 }

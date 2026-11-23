@@ -8,8 +8,12 @@ import { renderSlide, type ImageSource } from '../render/renderSlide'
 export interface ExportOptions {
   type: 'jpeg' | 'png'
   quality: number
+  maxBytes?: number
   onProgress?: (done: number, total: number) => void
 }
+
+export const INSTAGRAM_MAX_BYTES = 8 * 1024 * 1024
+const MIN_JPEG_QUALITY = 0.8
 
 export function slideFileName(index: number, ext: 'jpg' | 'png'): string {
   return `${String(index + 1).padStart(2, '0')}.${ext}`
@@ -75,7 +79,14 @@ export async function exportZip(
           throw new Error(`Could not load a photo on slide ${i + 1}`, { cause: err })
         }
       }
-      const blob = await toBlob(renderSlide(doc, assetsOf(cache as Map<string, ImageSource>, background), i), mime, opts.quality)
+      const canvas = renderSlide(doc, assetsOf(cache as Map<string, ImageSource>, background), i)
+      const maxBytes = opts.maxBytes ?? INSTAGRAM_MAX_BYTES
+      let quality = opts.quality
+      let blob = await toBlob(canvas, mime, quality)
+      while (opts.type === 'jpeg' && blob.size > maxBytes && quality > MIN_JPEG_QUALITY) {
+        quality = Math.max(MIN_JPEG_QUALITY, quality - 0.05)
+        blob = await toBlob(canvas, mime, quality)
+      }
       files[slideFileName(i, ext)] = new Uint8Array(await blob.arrayBuffer())
       opts.onProgress?.(i + 1, doc.slides)
     }

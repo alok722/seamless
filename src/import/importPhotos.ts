@@ -41,19 +41,27 @@ async function importOne(file: File, projectId: string, importedAt: number): Pro
   }
 }
 
-export async function importFiles(files: File[], projectId: string): Promise<ImportResult> {
+export interface ImportProgress {
+  done: number
+  total: number
+  name: string
+  photo?: PhotoRecord
+}
+
+export async function importFiles(files: File[], projectId: string, onProgress?: (p: ImportProgress) => void): Promise<ImportResult> {
   const result: ImportResult = { photos: [], failed: [] }
   const base = Date.now()
   for (const [i, file] of files.entries()) {
-    if (!isSupportedImage(file)) {
-      result.failed.push({ name: file.name, reason: 'Unsupported file type' })
-      continue
-    }
-    try {
-      result.photos.push(await importOne(file, projectId, base + i))
-    } catch {
-      result.failed.push({ name: file.name, reason: 'Could not read image' })
-    }
+    let photo: PhotoRecord | undefined
+    if (!isSupportedImage(file)) result.failed.push({ name: file.name, reason: 'Unsupported file type' })
+    else
+      try {
+        photo = await importOne(file, projectId, base + i)
+        result.photos.push(photo)
+      } catch {
+        result.failed.push({ name: file.name, reason: 'Could not read image' })
+      }
+    onProgress?.({ done: i + 1, total: files.length, name: file.name, photo })
   }
   return result
 }

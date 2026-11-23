@@ -12,14 +12,15 @@ export default defineConfig({
       manifest: {
         name: 'Seamless',
         short_name: 'Seamless',
-        description: 'Seamless carousel and collage editor',
+        description: 'Seamless panorama carousels for Instagram',
         display: 'standalone',
         start_url: '/',
-        background_color: '#f4f4f6',
-        theme_color: '#6c5ce7',
+        background_color: '#f7f7f8',
+        theme_color: '#111114',
         icons: [
           { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: '/icon-512.png', sizes: '512x512', type: 'image/png' },
+          { src: '/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
       workbox: {

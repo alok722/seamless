@@ -96,7 +96,7 @@ Follow-up list (planned after v1, not in v1):
   - **Start from template**. Opens the template browser.
 - Dropping photos anywhere on the home screen starts the photos-first flow.
 
-Visual design (owner's request on 2026-11-23: "take design inspiration from https://addwhiteborder.com/carousel"):
+Visual design. The owner first pointed at https://addwhiteborder.com/carousel. After seeing a first pass they clarified it was only a reference: "make it better... beautiful enterprise level product with attractive minimalistic homepage... should not feel like developed by LLM, keep color contrast and all good". They also asked for visible upload progress. The plan's Task 1b holds the current design. The first-pass notes below are superseded where they conflict:
 - Calm, monochrome, lots of white space. System font stack. Near-white page, near-black text, 1px light grey borders, 16px card corners, pill-shaped buttons, thin line icons.
 - Slim top bar: app mark and name on the left; theme toggle (light/dark/system) on the right.
 - Centred hero drop card: a stacked-photos illustration, "Create your carousel", "Drag & drop photos here", a pill "Browse photos" button, the accepted formats in small grey text, and quieter links for "Start from a template" and "Blank project".
@@ -208,7 +208,7 @@ Opens a phone-sized frame that shows the carousel as Instagram would. Swipe with
 - Settings: JPEG (quality slider, default high) or PNG.
 - Optional extra: the full panorama as one image.
 - Rendering: render the full canvas once at export resolution, then slice at exact integer pixel boundaries. This avoids the seam lines SCRL users report.
-- Export resolution is 1080 px per slide width. A "2×" option (2160 px) is a nice-to-have.
+- Export resolution is 1080 px per slide width. Instagram stores feed photos at up to 1080 px wide (Instagram Help Center), so a larger export gains nothing and the "2×" idea is dropped. The default is Instagram-ready: sRGB JPEG at quality 0.95, each slide under 8 MB (the Meta API limit), stepping quality down only if a slide is over the limit (owner request, 2026-11-23).
 
 ### 7.12 Switching templates and swapping photos (builder's call, raised in design review; owner to check)
 

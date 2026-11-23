@@ -2,12 +2,15 @@ import { ChevronLeft, Download, Redo2, Undo2, ZoomIn, ZoomOut } from 'lucide-rea
 import { useState } from 'react'
 import { Link } from 'wouter'
 import { contentBounds, useEditor, useEditorContext, useViewport } from './editorContext'
+import { BrandMark } from '../BrandMark'
 import { ThemeToggle } from '../ThemeToggle'
+import { useTitle } from '../useTitle'
 import { SaveIndicator } from './SaveIndicator'
 
 function NameField() {
   const { store } = useEditorContext()
   const name = useEditor((s) => s.doc.name)
+  useTitle(name)
   const [draft, setDraft] = useState<string | null>(null)
   return (
     <input
@@ -38,8 +41,9 @@ export function TopBar({ onExport, inert }: { onExport(): void; inert?: boolean 
   const scale = useViewport((s) => s.scale)
   return (
     <header className="topbar" inert={inert}>
-      <Link href="/" className="btn btn--ghost" aria-label="Back to projects">
-        <ChevronLeft size={16} strokeWidth={1.75} /> Projects
+      <Link href="/" className="btn btn--ghost topbar__home" aria-label="Back to projects" title="All projects">
+        <ChevronLeft size={16} strokeWidth={1.75} />
+        <BrandMark size={22} />
       </Link>
       <NameField />
       <div className="topbar__group">
