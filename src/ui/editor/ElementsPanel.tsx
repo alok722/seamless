@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ImagePlus, Search, X } from 'lucide-react'
-import { useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useDeferredValue, useMemo, useRef, useState } from 'react'
 import type { ShapeItem, StickerItem, StickerRef } from '../../model/types'
 import { drawShape } from '../../render/draw'
 import { deleteSticker, listStickers } from '../../storage/assetsRepo'
@@ -12,15 +12,18 @@ import { findSticker, ILLUSTRATED_PACKS, ORIGINAL_STICKERS, BUILTIN_STICKERS, ST
 import { pushRecent, recentStickers } from '../../stickers/recent'
 import { searchStickers } from '../../stickers/search'
 import { EMOJI, EMOJI_CATEGORIES, searchEmoji } from '../../stickers/emoji'
+import { stickerKey } from '../../render/assets'
 import { importStickerFile, STICKER_ACCEPT } from '../../stickers/userStickers'
 import { useEditorContext } from './editorContext'
 import { freeSpot, slideCenterNearView } from './placement'
 
 const STICKER_SIZE = 240
+const SEARCH_CAP = 120
+const EMOJI_NAMES = new Map(EMOJI.map((e) => [e.u, e.n]))
 
 const packName = (p: string) => (p === 'all' ? 'Featured' : p[0].toUpperCase() + p.slice(1))
 
-function StickerGrid({ stickers, onAdd }: { stickers: BuiltinSticker[]; onAdd(s: BuiltinSticker): void }) {
+const StickerGrid = memo(function StickerGrid({ stickers, onAdd }: { stickers: BuiltinSticker[]; onAdd(s: BuiltinSticker): void }) {
   return (
     <div className="sticker-grid">
       {stickers.map((s) => (
@@ -30,13 +33,13 @@ function StickerGrid({ stickers, onAdd }: { stickers: BuiltinSticker[]; onAdd(s:
       ))}
     </div>
   )
-}
+})
 
 function RecentRow({ onAdd }: { onAdd(ref: StickerRef): void }) {
   const cells = recentStickers().flatMap((r): { key: string; ref: StickerRef; url: string; label: string }[] => {
-    if (r.set === 'emoji') return [{ key: r.code, ref: r, url: `/emoji/${r.code}.svg`, label: 'Emoji' }]
+    if (r.set === 'emoji') return [{ key: stickerKey(r), ref: r, url: `/emoji/${r.code}.svg`, label: EMOJI_NAMES.get(r.code) ?? 'Emoji' }]
     const s = findSticker(r.id)
-    return s ? [{ key: s.id, ref: r, url: s.url, label: s.label }] : []
+    return s ? [{ key: stickerKey(r), ref: r, url: s.url, label: s.label }] : []
   })
   if (!cells.length) return null
   return (
@@ -134,12 +137,15 @@ export function ElementsPanel() {
   const [pack, setPack] = useState('all')
   const [stickerQuery, setStickerQuery] = useState('')
   const [, setRecentTick] = useState(0)
-  const found = useMemo(() => searchStickers(stickerQuery), [stickerQuery])
+  const deferredQuery = useDeferredValue(stickerQuery)
+  const [showAll, setShowAll] = useState(false)
+  const found = useMemo(() => searchStickers(deferredQuery), [deferredQuery])
+  const shownFound = useMemo(() => (showAll ? found : found.slice(0, SEARCH_CAP)), [found, showAll])
   const packStickers = useMemo(() => (pack === 'all' ? ORIGINAL_STICKERS : BUILTIN_STICKERS.filter((s) => s.pack === pack)), [pack])
   const [category, setCategory] = useState(EMOJI_CATEGORIES[0])
   const shown = useMemo(() => (query.trim() ? searchEmoji(query) : EMOJI.filter((e) => e.c === category)), [query, category])
 
-  const add = (ref: StickerRef, w = 1, h = 1) => {
+  const add = useCallback((ref: StickerRef, w = 1, h = 1) => {
     const width = (STICKER_SIZE * w) / Math.max(w, h)
     const height = (STICKER_SIZE * h) / Math.max(w, h)
     const c = slideCenterNearView(store, viewport)
@@ -161,7 +167,8 @@ export function ElementsPanel() {
     store.getState().select([item.id])
     pushRecent(ref)
     setRecentTick((t) => t + 1)
-  }
+  }, [store, viewport])
+  const addBuiltin = useCallback((s: BuiltinSticker) => add({ set: 'builtin', id: s.id }), [add])
 
   const addShape = (s: ShapeDef) => {
     const c = slideCenterNearView(store, viewport)
@@ -203,12 +210,20 @@ export function ElementsPanel() {
         <>
           <label className="panel-search">
             <Search size={15} strokeWidth={1.75} />
-            <input data-testid="sticker-search" type="search" placeholder="Search stickers" value={stickerQuery} onChange={(e) => setStickerQuery(e.target.value)} aria-label="Search stickers" />
+            <input data-testid="sticker-search" type="search" placeholder="Search stickers" value={stickerQuery} onChange={(e) => {
+              setStickerQuery(e.target.value)
+              setShowAll(false)
+            }} aria-label="Search stickers" />
           </label>
           {stickerQuery.trim() ? (
             <>
-              {found.length === 0 && <p className="panel__hint">No stickers match “{stickerQuery}”.</p>}
-              <StickerGrid stickers={found} onAdd={(s) => add({ set: 'builtin', id: s.id })} />
+              {found.length === 0 && deferredQuery === stickerQuery && <p className="panel__hint">No stickers match “{stickerQuery}”.</p>}
+              <StickerGrid stickers={shownFound} onAdd={addBuiltin} />
+              {shownFound.length < found.length && (
+                <button className="btn btn--block" data-testid="sticker-show-all" onClick={() => setShowAll(true)}>
+                  Show all {found.length.toLocaleString('en')}
+                </button>
+              )}
             </>
           ) : (
             <>
@@ -245,7 +260,7 @@ export function ElementsPanel() {
                   </div>
                 </div>
               ))}
-              <StickerGrid stickers={packStickers} onAdd={(s) => add({ set: 'builtin', id: s.id })} />
+              <StickerGrid stickers={packStickers} onAdd={addBuiltin} />
             </>
           )}
         </>

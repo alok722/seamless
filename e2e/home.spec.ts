@@ -167,3 +167,12 @@ test('recent projects stay above the product sections', async ({ page }) => {
   const features = (await page.getByTestId('features').boundingBox())!
   expect(recent.y).toBeLessThan(features.y)
 })
+
+test('credits list the bundled third-party assets', async ({ page }) => {
+  await page.goto('/')
+  await page.getByTestId('home-credits').click()
+  const dialog = page.getByRole('dialog', { name: 'Credits' })
+  for (const name of ['Twemoji', 'Fluent Emoji', 'Phosphor', 'Inter']) await expect(dialog).toContainText(name)
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+})

@@ -1,10 +1,19 @@
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import { execFileSync } from 'node:child_process'
+import { defineConfig, type Plugin } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
+
+export const prepareAssets = (): Plugin => ({
+  name: 'prepare-assets',
+  buildStart() {
+    for (const script of ['scripts/prepare-emoji.mjs', 'scripts/prepare-stickers.mjs']) execFileSync(process.execPath, [script], { stdio: 'inherit' })
+  },
+})
 
 export default defineConfig({
   plugins: [
     react(),
+    prepareAssets(),
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: 'auto',

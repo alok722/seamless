@@ -1,8 +1,9 @@
-import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { icons } from '@phosphor-icons/core'
+import { syncDir } from './syncDir.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const require = createRequire(import.meta.url)
@@ -28,15 +29,10 @@ const phosphorRank = (i) => Math.min(...i.categories.map((c) => PHOSPHOR_ORDER.i
 
 const sentence = (s) => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase()
 
-let copied = 0
+const outputs = { fluent: new Map(), phosphor: new Map() }
 function copy(from, sub, file) {
   if (UNSAFE.test(readFileSync(from, 'utf8'))) return false
-  mkdirSync(join(outDir, sub), { recursive: true })
-  const to = join(outDir, sub, file)
-  if (!existsSync(to) || statSync(to).size !== statSync(from).size) {
-    copyFileSync(from, to)
-    copied++
-  }
+  outputs[sub].set(file, from)
   return true
 }
 
@@ -63,4 +59,5 @@ const phosphor = icons
 const data = [...fluent, ...phosphor]
 const json = `${JSON.stringify(data)}\n`
 if (!existsSync(dataFile) || readFileSync(dataFile, 'utf8') !== json) writeFileSync(dataFile, json)
+const copied = Object.entries(outputs).reduce((n, [sub, files]) => n + syncDir(join(outDir, sub), files), 0)
 console.log(`stickers: ${fluent.length} fluent, ${phosphor.length} phosphor, ${copied} files copied`)

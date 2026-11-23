@@ -1,9 +1,10 @@
 import react from '@vitejs/plugin-react'
 import { playwright } from '@vitest/browser-playwright'
 import { defineConfig } from 'vitest/config'
+import { prepareAssets } from './vite.config'
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), prepareAssets()],
   optimizeDeps: { include: ['react', 'react/jsx-dev-runtime', 'react-dom', 'react-dom/client'] },
   test: {
     projects: [

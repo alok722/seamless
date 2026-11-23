@@ -6,6 +6,7 @@ import { FORMATS } from '../../model/formats'
 import { createProject } from '../../model/project'
 import type { Format } from '../../model/types'
 import { BrandMark } from '../BrandMark'
+import { CreditsDialog } from './CreditsDialog'
 import { useTitle } from '../useTitle'
 import { useImportProgress, withImportProgress } from '../importProgress'
 import { useNotices } from '../notices'
@@ -38,6 +39,7 @@ export function HomeScreen() {
   const [, navigate] = useLocation()
   const busy = useImportProgress((s) => s.active)
   const [dragging, setDragging] = useState(false)
+  const [creditsOpen, setCreditsOpen] = useState(false)
   const [dragCount, setDragCount] = useState(0)
   const [format, setFormatState] = useState<Format>(readFormat)
   const [filter, setFilter] = useState('')
@@ -205,7 +207,11 @@ export function HomeScreen() {
         ) : (
           <span>Projects are stored on this Mac and work offline.</span>
         )}
+        <button className="home__foot-link" data-testid="home-credits" onClick={() => setCreditsOpen(true)}>
+          Credits
+        </button>
       </footer>
+      {creditsOpen && <CreditsDialog onClose={() => setCreditsOpen(false)} />}
     </div>
   )
 }

@@ -776,6 +776,53 @@ button.topnav__link:disabled {
   font-size: 12.5px;
 }
 
+.home__foot-link {
+  margin-left: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.home__foot-link:hover {
+  color: var(--text);
+}
+
+.modal--wide {
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100vh - 64px);
+}
+
+.credits-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+  border-top: 1px solid var(--line);
+}
+
+.credits-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+
+.credits-list a {
+  color: var(--text);
+}
+
+.credits-list span {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+
 .home__empty {
   color: var(--muted);
   text-align: center;

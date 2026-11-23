@@ -29,7 +29,7 @@ test('search finds an illustrated coffee that exports and shows in Recent after 
   expect(pixels.some((p) => p.slice(0, 3).some((v) => v < 235))).toBe(true)
   await page.reload()
   await page.getByTestId('rail-elements').click()
-  await expect(page.getByTestId('sticker-recent-fl-2615')).toBeVisible()
+  await expect(page.getByTestId('sticker-recent-builtin:fl-2615')).toBeVisible()
 })
 
 test('a tinted icon exports in its colour with a translucent duotone fill', async ({ page }) => {
@@ -63,4 +63,21 @@ test('sticker tiles stay light in dark mode so black icons remain visible', asyn
   const bg = await page.locator('[data-testid^="sticker-ph-"]').first().evaluate((el) => getComputedStyle(el).backgroundColor)
   const [r, g, b] = bg.match(/\d+/g)!.map(Number)
   expect((r + g + b) / 3).toBeGreaterThan(200)
+})
+
+test('a one-letter search caps the grid and offers show all', async ({ page }) => {
+  await blank(page)
+  await page.getByTestId('sticker-search').fill('c')
+  const cells = page.locator('.sticker-grid [data-testid^="sticker-"]')
+  await expect(cells).toHaveCount(120)
+  await page.getByTestId('sticker-show-all').click()
+  expect(await cells.count()).toBeGreaterThan(120)
+})
+
+test('recent emoji keep their names', async ({ page }) => {
+  await blank(page)
+  await page.getByTestId('elements-tab-emoji').click()
+  await page.getByTestId('emoji-1f600').click()
+  await page.getByTestId('elements-tab-stickers').click()
+  await expect(page.getByTestId('sticker-recent-emoji:1f600')).toHaveAttribute('aria-label', 'Add grinning face')
 })

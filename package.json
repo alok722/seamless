@@ -4,13 +4,13 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "node scripts/prepare-emoji.mjs && node scripts/prepare-stickers.mjs && vite",
-    "build": "node scripts/prepare-emoji.mjs && node scripts/prepare-stickers.mjs && tsc -b && vite build",
-    "app": "node scripts/prepare-emoji.mjs && node scripts/prepare-stickers.mjs && vite build && vite preview",
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "app": "vite build && vite preview",
     "typecheck": "tsc -b --noEmit",
     "lint": "oxlint",
-    "test": "node scripts/prepare-emoji.mjs && node scripts/prepare-stickers.mjs && vitest run",
-    "test:unit": "node scripts/prepare-emoji.mjs && node scripts/prepare-stickers.mjs && vitest run --project unit",
+    "test": "vitest run",
+    "test:unit": "vitest run --project unit",
     "test:browser": "vitest run --project browser",
     "test:e2e": "playwright test"
   },
