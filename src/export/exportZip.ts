@@ -1,8 +1,9 @@
 import { zipSync } from 'fflate'
 import { canvasSize } from '../model/formats'
 import { isParked, itemsOnSlide } from '../model/geometry'
-import type { ProjectDoc } from '../model/types'
-import { assetsOf, blurredCover } from '../render/assets'
+import type { Item, ProjectDoc, StickerRef } from '../model/types'
+import { assetsOf, blurredCover, stickerKey } from '../render/assets'
+import { loadStickerImage, stickerPx } from '../stickers/builtin'
 import { renderSlide, type ImageSource } from '../render/renderSlide'
 import { ensureFonts } from '../text/fonts'
 
@@ -52,6 +53,25 @@ async function loadBackground(
   }
 }
 
+async function loadStickers(items: Item[]): Promise<Map<string, HTMLCanvasElement>> {
+  const wanted = new Map<string, { ref: StickerRef; px: number }>()
+  for (const it of items) {
+    if (it.kind !== 'sticker') continue
+    const key = stickerKey(it.ref)
+    const px = stickerPx(it.width, it.height)
+    if ((wanted.get(key)?.px ?? 0) < px) wanted.set(key, { ref: it.ref, px })
+  }
+  const out = new Map<string, HTMLCanvasElement>()
+  for (const [key, { ref, px }] of wanted) {
+    try {
+      out.set(key, await loadStickerImage(ref, px))
+    } catch (err) {
+      throw new Error('Could not load a sticker', { cause: err })
+    }
+  }
+  return out
+}
+
 export async function exportZip(
   doc: ProjectDoc,
   loadImage: (photoId: string) => Promise<ImageBitmap>,
@@ -65,6 +85,7 @@ export async function exportZip(
   const cache = new Map<string, ImageBitmap>()
   await ensureFonts(doc)
   const background = await loadBackground(doc, loadImage, width, height)
+  const stickers = await loadStickers(live)
   try {
     for (let i = 0; i < doc.slides; i++) {
       const ids = new Set(itemsOnSlide(live, i, height).flatMap((it) => (it.kind === 'photo' && it.photoId ? [it.photoId] : [])))
@@ -81,7 +102,7 @@ export async function exportZip(
           throw new Error(`Could not load a photo on slide ${i + 1}`, { cause: err })
         }
       }
-      const canvas = renderSlide(doc, assetsOf(cache as Map<string, ImageSource>, background), i)
+      const canvas = renderSlide(doc, assetsOf(cache as Map<string, ImageSource>, background, stickers), i)
       const maxBytes = opts.maxBytes ?? INSTAGRAM_MAX_BYTES
       let quality = opts.quality
       let blob = await toBlob(canvas, mime, quality)

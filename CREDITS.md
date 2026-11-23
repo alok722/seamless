@@ -5,6 +5,8 @@ Third-party assets bundled with Seamless.
 | Asset | Licence | Source |
 |---|---|---|
 | Lucide icons (`lucide-react`) | ISC | https://lucide.dev |
+| Twemoji graphics (`@twemoji/svg`) | CC-BY 4.0 (graphics), MIT (code) | https://github.com/jdecked/twemoji |
+| Emoji names and categories (`emoji-datasource`) | MIT | https://github.com/iamcal/emoji-data |
 | Inter (`@fontsource/inter`) | OFL-1.1 | https://fontsource.org/fonts/inter |
 | Poppins (`@fontsource/poppins`) | OFL-1.1 | https://fontsource.org/fonts/poppins |
 | Montserrat (`@fontsource/montserrat`) | OFL-1.1 | https://fontsource.org/fonts/montserrat |

@@ -5,11 +5,12 @@ import { Layer, Rect, Stage, Transformer } from 'react-konva'
 import { canvasSize, FORMATS } from '../../model/formats'
 import { hitPhotoSlot, isParked } from '../../model/geometry'
 import { newPhotoItem } from '../../model/project'
-import { blurredCover } from '../../render/assets'
+import { blurredCover, stickerKey } from '../../render/assets'
 import type { PhotoRecord } from '../../model/types'
 import { contentBounds, PHOTO_DRAG_TYPE, useEditor, useEditorContext, useViewport } from './editorContext'
 import { BackgroundNode } from './nodes/BackgroundNode'
 import { PhotoNode } from './nodes/PhotoNode'
+import { StickerNode } from './nodes/StickerNode'
 import { TextNode, type TextNodeHandlers } from './nodes/TextNode'
 import { TextEditOverlay } from './TextEditOverlay'
 import { scaleTextStyle } from '../../text/style'
@@ -42,9 +43,10 @@ function useSpaceHeld() {
 
 const ALL_ANCHORS = ['top-left', 'top-center', 'top-right', 'middle-right', 'middle-left', 'bottom-left', 'bottom-center', 'bottom-right']
 const TEXT_ANCHORS = ['top-left', 'top-right', 'bottom-left', 'bottom-right', 'middle-left', 'middle-right']
+const CORNER_ANCHORS = ['top-left', 'top-right', 'bottom-left', 'bottom-right']
 
 export function CanvasView() {
-  const { store, viewport, photos, images, addFiles, pickPhotoFor } = useEditorContext()
+  const { store, viewport, photos, images, stickers, addFiles, pickPhotoFor } = useEditorContext()
   const colors = useThemeColors()
   const doc = useEditor((s) => s.doc)
   const selectedIds = useEditor((s) => s.selectedIds)
@@ -56,7 +58,8 @@ export function CanvasView() {
   const spaceHeld = useSpaceHeld()
   const [editingId, setEditingId] = useState<string | null>(null)
   const editingItem = editingId ? doc.items.find((i) => i.id === editingId) : undefined
-  const textOnly = selectedIds.length > 0 && selectedIds.every((id) => doc.items.find((i) => i.id === id)?.kind === 'text')
+  const selectedKinds = new Set(selectedIds.map((id) => doc.items.find((i) => i.id === id)?.kind))
+  const anchors = selectedKinds.size !== 1 ? ALL_ANCHORS : selectedKinds.has('text') ? TEXT_ANCHORS : selectedKinds.has('sticker') ? CORNER_ANCHORS : ALL_ANCHORS
   const { width, height } = canvasSize(doc)
   const cropItem = cropId ? doc.items.find((i) => i.id === cropId) : undefined
   const cropImageNode = cropItem?.kind === 'photo' && cropItem.photoId ? images.get(cropItem.photoId) : undefined
@@ -88,7 +91,7 @@ export function CanvasView() {
     const nodes = stage.find((n: Konva.Node) => n.name() === 'item' && wanted.has(n.id()))
     tr.nodes(nodes)
     tr.getLayer()?.batchDraw()
-  }, [selectedIds, doc.items, images, cropId, editingId])
+  }, [selectedIds, doc.items, images, stickers, cropId, editingId])
 
   useEffect(() => {
     const redraw = () => stageRef.current?.batchDraw()
@@ -260,7 +263,16 @@ export function CanvasView() {
                 draggable={!spaceHeld && editingId !== it.id}
                 handlers={handlers}
               />
-            ) : null,
+            ) : (
+              <StickerNode
+                key={it.id}
+                item={it}
+                image={stickers.get(stickerKey(it.ref))}
+                parked={isParked(it, width)}
+                draggable={!spaceHeld}
+                handlers={handlers}
+              />
+            ),
           )}
         </Layer>
         <Layer listening={false}>
@@ -278,7 +290,7 @@ export function CanvasView() {
             anchorSize={9}
             borderStroke={colors.accent}
             anchorStroke={colors.accent}
-            enabledAnchors={textOnly ? TEXT_ANCHORS : ALL_ANCHORS}
+            enabledAnchors={anchors}
             boundBoxFunc={(oldBox, box) => (Math.abs(box.width) < 10 || Math.abs(box.height) < 10 ? oldBox : box)}
           />
         </Layer>

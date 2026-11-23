@@ -3,7 +3,7 @@ import { Link, useLocation, useSearch } from 'wouter'
 import { importFiles, PHOTO_ACCEPT } from '../../import/importPhotos'
 import type { PhotoRecord, ProjectDoc } from '../../model/types'
 import { usedPhotoIds } from '../../model/project'
-import { assetsOf, backgroundCanvas } from '../../render/assets'
+import { assetsOf, backgroundCanvas, stickerKey } from '../../render/assets'
 import { renderStrip } from '../../render/renderSlide'
 import { attachAutosave } from '../../storage/autosave'
 import { addPhotos, deletePhoto, getPhotos } from '../../storage/photosRepo'
@@ -23,20 +23,22 @@ import { PreviewDialog } from './PreviewDialog'
 import { PropertiesPanel } from './PropertiesPanel'
 import { TemplatesPanel } from './TemplatesPanel'
 import { TextPanel } from './TextPanel'
+import { ElementsPanel } from './ElementsPanel'
 import { ensureFonts } from '../../text/fonts'
 import { measureTextHeight } from '../../text/layout'
 import { SlideControls } from './SlideControls'
 import { TopBar } from './TopBar'
 import { usePhotoImages } from './usePhotoImages'
+import { useStickerImages } from './useStickerImages'
 import { useShortcuts } from './useShortcuts'
 import { createViewportStore } from './viewportStore'
 
-const PANELS: PanelKey[] = ['templates', 'photos', 'text', 'background']
+const PANELS: PanelKey[] = ['templates', 'photos', 'text', 'elements', 'background']
 
-async function thumbnail(doc: ProjectDoc, images: Map<string, ImageBitmap>): Promise<Blob | null> {
+async function thumbnail(doc: ProjectDoc, images: Map<string, ImageBitmap>, stickers: Map<string, HTMLCanvasElement>): Promise<Blob | null> {
   try {
     await ensureFonts(doc)
-    const canvas = renderStrip(doc, assetsOf(images, backgroundCanvas(doc, images)), 160)
+    const canvas = renderStrip(doc, assetsOf(images, backgroundCanvas(doc, images), stickers), 160)
     return await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.8))
   } catch {
     return null
@@ -63,19 +65,22 @@ function EditorLoaded({ initialDoc, initialPhotos }: { initialDoc: ProjectDoc; i
   const [previewing, setPreviewing] = useState(false)
   const modal = exporting || previewing
   const images = usePhotoImages(photos)
+  const stickers = useStickerImages(store)
+  const stickersRef = useRef(stickers)
   const imagesRef = useRef(images)
   const thumbDone = useRef(false)
 
   useEffect(() => {
     imagesRef.current = images
-  }, [images])
+    stickersRef.current = stickers
+  }, [images, stickers])
 
   useEffect(() => {
     const autosave = attachAutosave(store, {
       save: async (doc) => {
         if (!(await saveExistingProject(doc))) throw new Error('Project no longer exists')
         clearJournal(doc.id, doc.modifiedAt)
-        const blob = await thumbnail(doc, imagesRef.current)
+        const blob = await thumbnail(doc, imagesRef.current, stickersRef.current)
         if (blob) await saveThumb(doc.id, blob)
       },
       journal: writeJournal,
@@ -93,10 +98,11 @@ function EditorLoaded({ initialDoc, initialPhotos }: { initialDoc: ProjectDoc; i
     if (thumbDone.current) return
     const needed = usedPhotoIds(store.getState().doc)
     if ([...needed].some((id) => !images.has(id))) return
-    thumbDone.current = true
     const doc = store.getState().doc
-    void thumbnail(doc, images).then((blob) => blob && saveThumb(doc.id, blob))
-  }, [images, store])
+    if (doc.items.some((i) => i.kind === 'sticker' && !stickers.has(stickerKey(i.ref)))) return
+    thumbDone.current = true
+    void thumbnail(doc, images, stickers).then((blob) => blob && saveThumb(doc.id, blob))
+  }, [images, stickers, store])
 
   useEffect(() => {
     if (!import.meta.env.DEV) return
@@ -126,6 +132,7 @@ function EditorLoaded({ initialDoc, initialPhotos }: { initialDoc: ProjectDoc; i
       viewport,
       photos,
       images,
+      stickers,
       addFiles: async (files) => {
         const { photos: added, failed } = await withImportProgress(files.length, (onProgress) =>
           importFiles(files, store.getState().doc.id, onProgress),
@@ -152,7 +159,7 @@ function EditorLoaded({ initialDoc, initialPhotos }: { initialDoc: ProjectDoc; i
         pickInput.current?.click()
       },
     }),
-    [store, viewport, photos, images, hidden],
+    [store, viewport, photos, images, stickers, hidden],
   )
 
   return (
@@ -164,6 +171,7 @@ function EditorLoaded({ initialDoc, initialPhotos }: { initialDoc: ProjectDoc; i
           {panel === 'templates' && <TemplatesPanel />}
           {panel === 'photos' && <PhotosPanel />}
           {panel === 'text' && <TextPanel />}
+          {panel === 'elements' && <ElementsPanel />}
           {panel === 'background' && <BackgroundPanel />}
           <main className="editor__center">
             <CanvasView />

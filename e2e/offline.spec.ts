@@ -28,3 +28,30 @@ test('heic decoder is available offline', async ({ page, context }) => {
   await (await chooser).setFiles(['tests/fixtures/sample.heic'])
   await expect(page).toHaveURL(/\/p\//)
 })
+
+test('emoji works offline', async ({ page, context }) => {
+  await page.goto('/')
+  await page.evaluate(() => navigator.serviceWorker.ready)
+  await page.reload()
+  await context.setOffline(true)
+  await page.reload()
+  await page.getByTestId('new-blank').click()
+  await expect(page).toHaveURL(/\/p\//)
+  await page.getByTestId('rail-elements').click()
+  await page.getByTestId('elements-tab-emoji').click()
+  await page.getByTestId('emoji-search').fill('heart')
+  await page.getByTestId('emoji-2764').click()
+  await expect(page.getByRole('heading', { name: 'Sticker' })).toBeVisible()
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const wrap = document.querySelector('[data-testid="stage"]')!
+        const canvas = wrap.querySelector('canvas')!
+        const r = wrap.getBoundingClientRect()
+        const k = canvas.width / canvas.getBoundingClientRect().width
+        const d = canvas.getContext('2d')!.getImageData(Math.round((r.width / 2) * k), Math.round((r.height / 2) * k), 1, 1).data
+        return d[0] > 180 && d[1] < 90 && d[2] < 110
+      }),
+    )
+    .toBe(true)
+})

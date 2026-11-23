@@ -1,11 +1,11 @@
 import { Heading, Type } from 'lucide-react'
-import { canvasSize, SLIDE_WIDTH } from '../../model/formats'
 import type { TextStyle } from '../../model/types'
 import { FONTS, fontHasBold, type FontCategory } from '../../text/fonts'
 import { fontOf, measureTextHeight } from '../../text/layout'
 import { BODY_STYLE, HEADING_STYLE, newTextItem, TEXT_PRESETS } from '../../text/presets'
 import { useEditorContext } from './editorContext'
 import { loadFont, useSelectedText } from './textSelection'
+import { freeSpot, slideCenterNearView } from './placement'
 
 const NEW_TEXT_WIDTH = 800
 const CATEGORIES: { id: FontCategory; label: string }[] = [
@@ -22,13 +22,10 @@ export function TextPanel() {
 
   const add = async (text: string, style: TextStyle, width: number) => {
     await loadFont(style)
-    const doc = store.getState().doc
-    const vp = viewport.getState()
-    const cx = (vp.width / 2 - vp.x) / vp.scale
-    const slide = Math.min(doc.slides - 1, Math.max(0, Math.floor(cx / SLIDE_WIDTH)))
-    const item = newTextItem(text, style, width, { x: slide * SLIDE_WIDTH + (SLIDE_WIDTH - width) / 2, y: 0 })
+    const center = slideCenterNearView(store, viewport)
+    const item = newTextItem(text, style, width, { x: center.x - width / 2, y: 0 })
     item.height = measureTextHeight(item)
-    item.y = (canvasSize(doc).height - item.height) / 2
+    Object.assign(item, freeSpot(store, item.x, center.y - item.height / 2))
     store.getState().addText(item)
   }
 

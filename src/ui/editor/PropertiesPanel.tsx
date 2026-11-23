@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { Crop, Replace } from 'lucide-react'
+import { Crop, FlipHorizontal2, Replace } from 'lucide-react'
 import { canvasSize, FORMATS } from '../../model/formats'
-import type { PhotoItem, ProjectDoc } from '../../model/types'
+import type { PhotoItem, ProjectDoc, StickerItem } from '../../model/types'
 import { useEditor, useEditorContext } from './editorContext'
 import { ColorField } from './fields/ColorField'
 import { FillEmptyButton } from './FillEmptyButton'
@@ -155,6 +155,47 @@ function ItemProps({ item }: { item: PhotoItem }) {
   )
 }
 
+function StickerProps({ item }: { item: StickerItem }) {
+  const { store } = useEditorContext()
+  const s = store.getState()
+  const patch = (p: Partial<StickerItem>) => s.updateItems([item.id], p)
+  const resize = (size: number) => {
+    const v = Math.max(10, size)
+    const k = v / Math.max(item.width, item.height)
+    const w = item.width * k
+    const h = item.height * k
+    patch({ width: w, height: h, x: item.x + (item.width - w) / 2, y: item.y + (item.height - h) / 2 })
+  }
+  return (
+    <>
+      <h2>Sticker</h2>
+      <div className="field-grid">
+        <NumField label="X" testId="prop-x" value={item.x} onCommit={(x) => patch({ x })} />
+        <NumField label="Y" testId="prop-y" value={item.y} onCommit={(y) => patch({ y })} />
+        <NumField label="Size" testId="prop-size" value={Math.max(item.width, item.height)} onCommit={resize} />
+        <NumField label="Rotate" testId="prop-rotation" value={item.rotation} onCommit={(rotation) => patch({ rotation })} />
+      </div>
+      <button className="btn btn--block" data-testid="prop-flip" aria-pressed={item.flipX} onClick={() => patch({ flipX: !item.flipX })}>
+        <FlipHorizontal2 size={15} strokeWidth={1.75} /> Flip
+      </button>
+      <SliderField
+        label="Opacity"
+        testId="prop-opacity"
+        min={0}
+        max={100}
+        scale={100}
+        unit="%"
+        value={item.opacity}
+        mutate={(d, v) => {
+          const it = d.items.find((i) => i.id === item.id)
+          if (it) it.opacity = v
+        }}
+      />
+      <Arrange id={item.id} />
+    </>
+  )
+}
+
 function ProjectProps() {
   const doc = useEditor((s) => s.doc)
   const { width, height } = canvasSize(doc)
@@ -173,7 +214,7 @@ function ProjectProps() {
         <dt>Items</dt>
         <dd>{doc.items.length}</dd>
       </dl>
-      <p className="panel__hint">Select a photo or text to edit it. Hold Space and drag to pan, ⌘+scroll to zoom.</p>
+      <p className="panel__hint">Select a photo, text or sticker to edit it. Hold Space and drag to pan, ⌘+scroll to zoom.</p>
     </>
   )
 }
@@ -184,6 +225,8 @@ export function PropertiesPanel() {
     <aside className="panel panel--right">
       {selected?.kind === 'photo' ? (
         <ItemProps key={selected.id} item={selected} />
+      ) : selected?.kind === 'sticker' ? (
+        <StickerProps key={selected.id} item={selected} />
       ) : selected?.kind === 'text' ? (
         <>
           <TextProps key={selected.id} item={selected} />

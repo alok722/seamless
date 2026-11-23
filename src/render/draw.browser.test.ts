@@ -3,8 +3,9 @@ import { createProject } from '../model/project'
 import { unzipSync } from 'fflate'
 import { exportZip } from '../export/exportZip'
 import { item, textItem } from '../model/testHelpers'
-import type { ProjectDoc } from '../model/types'
-import { assetsOf, backgroundCanvas, blurredCover } from './assets'
+import type { ProjectDoc, StickerItem } from '../model/types'
+import { loadStickerImage } from '../stickers/builtin'
+import { assetsOf, backgroundCanvas, blurredCover, stickerKey } from './assets'
 import { drawBackground, drawItem } from './draw'
 import { renderSlide, renderStrip } from './renderSlide'
 
@@ -137,4 +138,56 @@ test('text across a cut lines up', () => {
   expect(left.some((v, i) => i % 4 === 1 && v < 200)).toBe(true)
   expect(near(left, column(strip, 1079))).toBe(true)
   expect(near(right, column(strip, 1080))).toBe(true)
+})
+
+const sticker = (partial: Partial<StickerItem> = {}): StickerItem => ({
+  id: crypto.randomUUID(),
+  kind: 'sticker',
+  x: 0,
+  y: 0,
+  width: 200,
+  height: 200,
+  rotation: 0,
+  opacity: 1,
+  origin: 'user',
+  ref: { set: 'builtin', id: 'arrow-right' },
+  flipX: false,
+  ...partial,
+})
+
+async function stickerAssets(item: StickerItem) {
+  const img = await loadStickerImage(item.ref, 256)
+  return assetsOf(new Map(), null, new Map([[stickerKey(item.ref), img]]))
+}
+
+test('sticker across a cut lines up', async () => {
+  const s = sticker({ x: 980, y: 500, width: 200, height: 200, ref: { set: 'builtin', id: 'heart' } })
+  const doc: ProjectDoc = { ...createProject({ slides: 2 }), items: [s] }
+  const assets = await stickerAssets(s)
+  const strip = renderStrip(doc, assets, 1350)
+  const column = (c: HTMLCanvasElement, x: number) => [...c.getContext('2d')!.getImageData(x, 0, 1, 1350).data]
+  const near = (a: number[], b: number[]) => a.every((v, i) => Math.abs(v - b[i]) <= 2)
+  const left = column(renderSlide(doc, assets, 0), 1079)
+  expect(left.some((v, i) => i % 4 === 1 && v < 150)).toBe(true)
+  expect(near(left, column(strip, 1079))).toBe(true)
+  expect(near(column(renderSlide(doc, assets, 1), 0), column(strip, 1080))).toBe(true)
+})
+
+test('flipX mirrors the sticker', async () => {
+  const dark = (c: HTMLCanvasElement, x0: number, x1: number) => {
+    const d = c.getContext('2d')!.getImageData(x0, 0, x1 - x0, 200).data
+    let n = 0
+    for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200 && d[i] < 60) n++
+    return n
+  }
+  const draw = async (flipX: boolean) => {
+    const s = sticker({ flipX })
+    const { c, ctx } = surface(200, 200)
+    drawItem(ctx, s, await stickerAssets(s))
+    return c
+  }
+  const plain = await draw(false)
+  const flipped = await draw(true)
+  expect(dark(plain, 150, 200)).toBeGreaterThan(dark(plain, 0, 50))
+  expect(dark(flipped, 0, 50)).toBeGreaterThan(dark(flipped, 150, 200))
 })

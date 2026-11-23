@@ -1,7 +1,7 @@
 import { coverSourceRect } from '../model/geometry'
-import type { Item, PhotoItem, ProjectDoc, TextItem } from '../model/types'
+import type { Item, PhotoItem, ProjectDoc, StickerItem, TextItem } from '../model/types'
 import { layoutText, pillPadding } from '../text/layout'
-import { sizeOf, type Assets, type ImageSource } from './assets'
+import { sizeOf, stickerKey, type Assets, type ImageSource } from './assets'
 
 type Ctx = CanvasRenderingContext2D
 
@@ -108,6 +108,22 @@ export function drawText(ctx: Ctx, item: TextItem): void {
   })
 }
 
+export function drawSticker(ctx: Ctx, item: StickerItem, img: ImageSource | undefined): void {
+  if (!img) return
+  const { width: iw, height: ih } = sizeOf(img)
+  if (iw <= 0 || ih <= 0) return
+  const k = Math.min(item.width / iw, item.height / ih)
+  const w = iw * k
+  const h = ih * k
+  ctx.save()
+  if (item.flipX) {
+    ctx.translate(item.width, 0)
+    ctx.scale(-1, 1)
+  }
+  ctx.drawImage(img, (item.width - w) / 2, (item.height - h) / 2, w, h)
+  ctx.restore()
+}
+
 export function drawItem(ctx: Ctx, item: Item, assets: Assets): void {
   ctx.save()
   ctx.translate(item.x + item.width / 2, item.y + item.height / 2)
@@ -116,5 +132,6 @@ export function drawItem(ctx: Ctx, item: Item, assets: Assets): void {
   ctx.globalAlpha *= item.opacity
   if (item.kind === 'photo') drawPhoto(ctx, item, item.photoId ? assets.photos.get(item.photoId) : undefined)
   else if (item.kind === 'text') drawText(ctx, item)
+  else drawSticker(ctx, item, assets.stickers.get(stickerKey(item.ref)))
   ctx.restore()
 }

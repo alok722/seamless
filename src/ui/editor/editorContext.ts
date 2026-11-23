@@ -11,6 +11,7 @@ export interface EditorContextValue {
   viewport: ViewportStore
   photos: PhotoRecord[]
   images: Map<string, ImageBitmap>
+  stickers: Map<string, HTMLCanvasElement>
   addFiles(files: File[]): Promise<PhotoRecord[]>
   removePhoto(id: string): Promise<void>
   hiddenPhotoIds: Set<string>
