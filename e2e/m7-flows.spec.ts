@@ -64,6 +64,31 @@ test('keep my layout leaves every item where it was', async ({ page }) => {
   expect(where(after)).toEqual(where(before))
 })
 
+test('a saved template fills 7 photos into a 10 slot layout in a new project', async ({ page }) => {
+  await themedTenOnFour(page)
+  await page.getByTestId('tpl-save-open').click()
+  await page.getByTestId('tpl-save-name').fill('Ten grid')
+  await page.getByTestId('tpl-save-go').click()
+  await expect(page.getByTestId('tpl-filter-mine')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('[data-testid^="tpl-user:"]')).toHaveCount(1)
+
+  await newProjectWith(page, ten.slice(0, 7))
+  await page.getByTestId('slide-add').click()
+  await page.getByTestId('tpl-filter-mine').click()
+  const tpl = page.locator('[data-testid^="tpl-user:"]')
+  await expect(tpl).toHaveAttribute('title', 'Ten grid')
+  await tpl.click()
+  await expect.poll(async () => (await doc(page)).templateRef?.templateId).toMatch(/^user:/)
+  const frames = (await doc(page)).items.filter((i) => i.kind === 'photo')
+  expect(frames).toHaveLength(10)
+  expect(frames.filter((i) => i.photoId)).toHaveLength(7)
+  expect(new Set(frames.map((i) => i.photoId).filter(Boolean)).size).toBe(7)
+
+  await tpl.hover()
+  await page.locator('[data-testid^="tpl-delete-user:"]').click()
+  await expect(tpl).toHaveCount(0)
+})
+
 test('4 to 3 slides parks items, exports 3 slides and a parked item drags back', async ({ page }) => {
   await themedTenOnFour(page)
   const before = await doc(page)

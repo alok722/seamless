@@ -1,4 +1,5 @@
 import type { Format } from '../model/types'
+import type { UserTemplateRecord } from '../storage/db'
 import { curves } from './families/curves'
 import { film } from './families/film'
 import { fullbleed } from './families/fullbleed'
@@ -61,6 +62,12 @@ export function listTemplates(photoCount: number, slides: number, format: Format
   for (const theme of THEMES)
     for (const o of layouts) out.push(themed(o, theme, { photoCount, slides, format, variant: Number(o.id.split(':')[1]) }))
   return dedupe(out)
+}
+
+export function userTemplateOptions(records: UserTemplateRecord[], slides: number, format: Format): TemplateOption[] {
+  return records
+    .filter((r) => r.slides === slides && r.format === format)
+    .map((r) => ({ id: r.id, family: 'mine', name: r.name, layout: r.layout }))
 }
 
 export function templateById(id: string, photoCount: number, slides: number, format: Format): TemplateOption | null {
