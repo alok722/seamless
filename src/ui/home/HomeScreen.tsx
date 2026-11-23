@@ -13,6 +13,7 @@ import { usePersistence } from '../persistence'
 import { listProjects, saveProject } from '../../storage/projectsRepo'
 import { ThemeToggle } from '../ThemeToggle'
 import { NewCarousel } from './NewCarousel'
+import { ProductSections } from './ProductSections'
 import { ProjectCard } from './ProjectCard'
 import { createProjectFromFiles } from './createFromPhotos'
 
@@ -116,6 +117,14 @@ export function HomeScreen() {
       </header>
 
       <main className="home__main">
+        <section className="hero" aria-labelledby="hero-title">
+          <h1 className="hero__title" id="hero-title">
+            Carousels that swipe like one photo.
+          </h1>
+          <p className="hero__sub">
+            Seamless lays your photo dump across Instagram slides so every swipe continues the picture. Free, private, and it runs right in your browser.
+          </p>
+        </section>
         <NewCarousel
           format={format}
           onFormat={setFormat}
@@ -154,6 +163,8 @@ export function HomeScreen() {
             )}
           </section>
         )}
+
+        <ProductSections />
       </main>
 
       <footer className="home__foot">

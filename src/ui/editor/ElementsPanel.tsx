@@ -56,7 +56,7 @@ export function ElementsPanel() {
         </div>
       ) : (
         <>
-          <label className="search">
+          <label className="panel-search">
             <Search size={15} strokeWidth={1.75} />
             <input data-testid="emoji-search" type="search" placeholder="Search emoji" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search emoji" />
           </label>

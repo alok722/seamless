@@ -141,3 +141,29 @@ test('dragging something that is not a file does not arm the drop zone', async (
   await page.dispatchEvent('[data-testid="home"]', 'dragenter', { dataTransfer: dt })
   await expect(page.getByTestId('dropzone')).not.toHaveClass(/dropzone--over/)
 })
+
+test('home explains the product with a live showcase, features and steps', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  await expect(page.getByTestId('showcase')).toHaveAttribute('data-ready', 'true')
+  const canvas = page.getByTestId('showcase').locator('canvas')
+  const colors = await canvas.evaluate((c: HTMLCanvasElement) => {
+    const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data
+    const seen = new Set<number>()
+    for (let i = 0; i < d.length; i += 64) seen.add((d[i] >> 4) * 256 + (d[i + 1] >> 4) * 16 + (d[i + 2] >> 4))
+    return seen.size
+  })
+  expect(colors).toBeGreaterThan(80)
+  await expect(page.locator('[data-testid^="feature-"]')).toHaveCount(6)
+  await expect(page.locator('[data-testid^="step-"]')).toHaveCount(3)
+  await expect(page.getByTestId('new-with-photos')).toBeVisible()
+})
+
+test('recent projects stay above the product sections', async ({ page }) => {
+  await page.getByTestId('new-blank').click()
+  await expect(page).toHaveURL(/\/p\//)
+  await page.goto('/')
+  const recent = (await page.locator('.recent').boundingBox())!
+  const features = (await page.getByTestId('features').boundingBox())!
+  expect(recent.y).toBeLessThan(features.y)
+})

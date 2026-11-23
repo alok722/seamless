@@ -106,9 +106,9 @@ export function NewCarousel({
     <section className="compose" aria-labelledby="compose-title">
       <div className="compose__head">
         <div>
-          <h1 className="compose__title" id="compose-title">
+          <h2 className="compose__title" id="compose-title">
             New carousel
-          </h1>
+          </h2>
           <p className="compose__sub">Drop a set of photos and they are laid out across slides, so the post swipes as one panorama.</p>
         </div>
         <FormatPicker value={format} onChange={onFormat} disabled={busy} />

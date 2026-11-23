@@ -11,6 +11,7 @@ import { FAMILIES, listTemplates } from '../../templates/catalog'
 import type { Style, TemplateOption } from '../../templates/types'
 import { BrandMark } from '../BrandMark'
 import { useNotices } from '../notices'
+import { loadSamples } from '../samples'
 import { useTitle } from '../useTitle'
 import { TemplateThumb } from './TemplateThumb'
 
@@ -18,7 +19,6 @@ const MAX_PHOTOS = 40
 const placeholderId = (i: number) => `placeholder-${i}`
 
 const SHADES = ['#d4d4d8', '#bfbfc7', '#e3e3e8', '#c9c9d0']
-const SAMPLE_COUNT = 12
 
 function greyTiles(): ImageSource[] {
   return SHADES.map((shade) => {
@@ -30,16 +30,6 @@ function greyTiles(): ImageSource[] {
     ctx.fillRect(0, 0, 8, 8)
     return c
   })
-}
-
-async function loadSamples(): Promise<ImageSource[]> {
-  return Promise.all(
-    Array.from({ length: SAMPLE_COUNT }, async (_, i) => {
-      const res = await fetch(`/samples/${String(i + 1).padStart(2, '0')}.jpg`)
-      if (!res.ok) throw new Error(`Sample ${i + 1}: ${res.status}`)
-      return createImageBitmap(await res.blob())
-    }),
-  )
 }
 
 function useSamples(): { tiles: ImageSource[]; state: 'loading' | 'ready' | 'failed' } {
