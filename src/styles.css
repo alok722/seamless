@@ -1694,13 +1694,16 @@ a {
 
 .icon-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
+  gap: 6px 2px;
   margin: 8px 0;
 }
 
-.icon-row__gap {
-  flex: 1;
+.icon-row__group {
+  display: flex;
+  gap: 2px;
+  margin-left: auto;
 }
 
 .field--stack {

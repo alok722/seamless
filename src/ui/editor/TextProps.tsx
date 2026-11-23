@@ -125,12 +125,13 @@ export function TextProps({ item }: { item: TextItem }) {
         <button className="btn btn--icon" data-testid="prop-uppercase" aria-label="Uppercase" aria-pressed={style.uppercase} onClick={() => set({ uppercase: !style.uppercase })}>
           <CaseUpper size={16} strokeWidth={1.75} />
         </button>
-        <span className="icon-row__gap" />
-        {ALIGNS.map(({ id, label, Icon }) => (
-          <button key={id} className="btn btn--icon" data-testid={`prop-align-${id}`} aria-label={label} aria-pressed={style.align === id} onClick={() => set({ align: id })}>
-            <Icon size={15} strokeWidth={1.75} />
-          </button>
-        ))}
+        <span className="icon-row__group">
+          {ALIGNS.map(({ id, label, Icon }) => (
+            <button key={id} className="btn btn--icon" data-testid={`prop-align-${id}`} aria-label={label} aria-pressed={style.align === id} onClick={() => set({ align: id })}>
+              <Icon size={15} strokeWidth={1.75} />
+            </button>
+          ))}
+        </span>
       </div>
       <ColorField label="Colour" testId="prop-text-color" value={style.color} mutate={(d, c) => withText(d, item.id, (s) => (s.color = c))} />
       <SliderField
