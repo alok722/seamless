@@ -11,6 +11,7 @@ import { createEditorStore } from '../../store/editorStore'
 import { notifyFailures } from '../notices'
 import { CanvasView } from './CanvasView'
 import { EditorContext, type EditorContextValue } from './editorContext'
+import { ExportDialog } from './ExportDialog'
 import { LeftRail, type PanelKey } from './LeftRail'
 import { PhotosPanel } from './PhotosPanel'
 import { PropertiesPanel } from './PropertiesPanel'
@@ -34,6 +35,7 @@ function EditorLoaded({ initialDoc, initialPhotos }: { initialDoc: ProjectDoc; i
   const [viewport] = useState(createViewportStore)
   const [photos, setPhotos] = useState(initialPhotos)
   const [panel, setPanel] = useState<PanelKey | null>('photos')
+  const [exporting, setExporting] = useState(false)
   const images = usePhotoImages(photos)
   const imagesRef = useRef(images)
   const thumbDone = useRef(false)
@@ -84,7 +86,7 @@ function EditorLoaded({ initialDoc, initialPhotos }: { initialDoc: ProjectDoc; i
     }
   }, [store, viewport])
 
-  useShortcuts(store, viewport)
+  useShortcuts(store, viewport, !exporting)
 
   const ctx: EditorContextValue = useMemo(
     () => ({
@@ -113,8 +115,8 @@ function EditorLoaded({ initialDoc, initialPhotos }: { initialDoc: ProjectDoc; i
   return (
     <EditorContext.Provider value={ctx}>
       <div className="editor">
-        <TopBar onExport={() => {}} />
-        <div className="editor__body">
+        <TopBar onExport={() => setExporting(true)} inert={exporting} />
+        <div className="editor__body" inert={exporting}>
           <LeftRail open={panel} onToggle={(k) => setPanel((p) => (p === k ? null : k))} />
           {panel === 'photos' && <PhotosPanel />}
           <main className="editor__center">
@@ -123,6 +125,7 @@ function EditorLoaded({ initialDoc, initialPhotos }: { initialDoc: ProjectDoc; i
           </main>
           <PropertiesPanel />
         </div>
+        {exporting && <ExportDialog onClose={() => setExporting(false)} />}
       </div>
     </EditorContext.Provider>
   )

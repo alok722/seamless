@@ -15,8 +15,9 @@ const ARROWS: Record<string, [number, number]> = {
   ArrowDown: [0, 1],
 }
 
-export function useShortcuts(store: EditorStore, viewport: ViewportStore) {
+export function useShortcuts(store: EditorStore, viewport: ViewportStore, enabled = true) {
   useEffect(() => {
+    if (!enabled) return
     const onKey = (e: KeyboardEvent) => {
       if (typing(e.target)) return
       const s = store.getState()
@@ -52,5 +53,5 @@ export function useShortcuts(store: EditorStore, viewport: ViewportStore) {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [store, viewport])
+  }, [store, viewport, enabled])
 }

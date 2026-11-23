@@ -29,13 +29,13 @@ function NameField() {
   )
 }
 
-export function TopBar({ onExport }: { onExport(): void }) {
+export function TopBar({ onExport, inert }: { onExport(): void; inert?: boolean }) {
   const { store, viewport } = useEditorContext()
   const canUndo = useEditor((s) => s.canUndo)
   const canRedo = useEditor((s) => s.canRedo)
   const scale = useViewport((s) => s.scale)
   return (
-    <header className="topbar">
+    <header className="topbar" inert={inert}>
       <Link href="/" className="btn btn--ghost">
         ‹ Projects
       </Link>

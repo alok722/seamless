@@ -483,3 +483,58 @@ a {
 .facts dd {
   margin: 0;
 }
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(20, 20, 30, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 40;
+}
+
+.modal {
+  width: 380px;
+  background: var(--panel);
+  border-radius: 12px;
+  padding: 20px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.modal h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.modal .panel__hint {
+  margin: 0;
+}
+
+.modal__warn {
+  margin: 0;
+  color: #9a6700;
+  background: #fff6e5;
+  border-radius: 6px;
+  padding: 6px 10px;
+}
+
+.modal__error {
+  margin: 0;
+  color: var(--danger);
+}
+
+.modal__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.select--full {
+  margin-left: 0;
+  width: 100%;
+}
