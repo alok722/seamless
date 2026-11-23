@@ -9,6 +9,8 @@ The built-in sticker packs (`src/stickers/builtin/*.svg`) are original drawings 
 | Lucide icons (`lucide-react`) | ISC | https://lucide.dev |
 | Twemoji graphics (`@twemoji/svg`) | CC-BY 4.0 (graphics), MIT (code) | https://github.com/jdecked/twemoji |
 | Emoji names and categories (`emoji-datasource`) | MIT | https://github.com/iamcal/emoji-data |
+| Fluent Emoji flat stickers (`@lobehub/fluent-emoji-flat`, from Microsoft Fluent Emoji) | MIT | https://github.com/microsoft/fluentui-emoji |
+| Phosphor duotone icon stickers (`@phosphor-icons/core`) | MIT | https://phosphoricons.com |
 | Inter, upright and italic (`@fontsource/inter`) | OFL-1.1 | https://fontsource.org/fonts/inter |
 | Poppins, upright and italic (`@fontsource/poppins`) | OFL-1.1 | https://fontsource.org/fonts/poppins |
 | Montserrat, upright and italic (`@fontsource/montserrat`) | OFL-1.1 | https://fontsource.org/fonts/montserrat |

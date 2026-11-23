@@ -10,4 +10,5 @@ playwright-report/
 .vitest/
 .claude/
 /public/emoji/
+/public/stickers/
 /apk/

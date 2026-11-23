@@ -4,6 +4,7 @@ import { createProject } from '../../model/project'
 import type { ProjectDoc } from '../../model/types'
 import { assetsOf } from '../../render/assets'
 import { renderStrip } from '../../render/renderSlide'
+import { BUILTIN_STICKERS } from '../../stickers/builtin'
 import { EMOJI } from '../../stickers/emoji'
 import { applyTemplate } from '../../templates/apply'
 import { listTemplates } from '../../templates/catalog'
@@ -100,8 +101,8 @@ const FEATURES = [
   {
     id: 'stickers',
     Icon: Smile,
-    title: `${EMOJI.length.toLocaleString('en')} emoji and stickers`,
-    body: 'The full Twemoji set, searchable, plus hand-drawn tape, arrows and doodles.',
+    title: `${(EMOJI.length + BUILTIN_STICKERS.length).toLocaleString('en')} emoji and stickers`,
+    body: 'Twemoji, Fluent illustrations and Phosphor icons, all searchable, plus hand-drawn tape, scribbles and speech bubbles.',
   },
   {
     id: 'preview',

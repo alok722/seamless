@@ -8,13 +8,50 @@ import type { UserStickerRecord } from '../../storage/db'
 import { BlobImage } from '../BlobImage'
 import { MiniCanvas } from '../MiniCanvas'
 import { notifyFailures } from '../notices'
-import { BUILTIN_STICKERS, STICKER_PACKS } from '../../stickers/builtin'
+import { findSticker, ILLUSTRATED_PACKS, ORIGINAL_STICKERS, BUILTIN_STICKERS, STICKER_PACKS, type BuiltinSticker } from '../../stickers/builtin'
+import { pushRecent, recentStickers } from '../../stickers/recent'
+import { searchStickers } from '../../stickers/search'
 import { EMOJI, EMOJI_CATEGORIES, searchEmoji } from '../../stickers/emoji'
 import { importStickerFile, STICKER_ACCEPT } from '../../stickers/userStickers'
 import { useEditorContext } from './editorContext'
 import { freeSpot, slideCenterNearView } from './placement'
 
 const STICKER_SIZE = 240
+
+const packName = (p: string) => (p === 'all' ? 'Featured' : p[0].toUpperCase() + p.slice(1))
+
+function StickerGrid({ stickers, onAdd }: { stickers: BuiltinSticker[]; onAdd(s: BuiltinSticker): void }) {
+  return (
+    <div className="sticker-grid">
+      {stickers.map((s) => (
+        <button key={s.id} className="sticker-cell" data-testid={`sticker-${s.id}`} title={s.label} aria-label={s.label} onClick={() => onAdd(s)}>
+          <img src={s.url} alt="" loading="lazy" draggable={false} />
+        </button>
+      ))}
+    </div>
+  )
+}
+
+function RecentRow({ onAdd }: { onAdd(ref: StickerRef): void }) {
+  const cells = recentStickers().flatMap((r): { key: string; ref: StickerRef; url: string; label: string }[] => {
+    if (r.set === 'emoji') return [{ key: r.code, ref: r, url: `/emoji/${r.code}.svg`, label: 'Emoji' }]
+    const s = findSticker(r.id)
+    return s ? [{ key: s.id, ref: r, url: s.url, label: s.label }] : []
+  })
+  if (!cells.length) return null
+  return (
+    <>
+      <h3>Recent</h3>
+      <div className="sticker-grid sticker-grid--recent">
+        {cells.map((c) => (
+          <button key={c.key} className="sticker-cell" data-testid={`sticker-recent-${c.key}`} title={c.label} aria-label={`Add ${c.label}`} onClick={() => onAdd(c.ref)}>
+            <img src={c.url} alt="" draggable={false} />
+          </button>
+        ))}
+      </div>
+    </>
+  )
+}
 
 type ShapeDef = { shape: ShapeItem['shape']; label: string; fill: string; width: number; height: number; stroke?: ShapeItem['stroke'] }
 
@@ -95,6 +132,10 @@ export function ElementsPanel() {
   const [tab, setTab] = useState<'stickers' | 'emoji' | 'mine'>('stickers')
   const [query, setQuery] = useState('')
   const [pack, setPack] = useState('all')
+  const [stickerQuery, setStickerQuery] = useState('')
+  const [, setRecentTick] = useState(0)
+  const found = useMemo(() => searchStickers(stickerQuery), [stickerQuery])
+  const packStickers = useMemo(() => (pack === 'all' ? ORIGINAL_STICKERS : BUILTIN_STICKERS.filter((s) => s.pack === pack)), [pack])
   const [category, setCategory] = useState(EMOJI_CATEGORIES[0])
   const shown = useMemo(() => (query.trim() ? searchEmoji(query) : EMOJI.filter((e) => e.c === category)), [query, category])
 
@@ -118,6 +159,8 @@ export function ElementsPanel() {
     }
     store.getState().addItems([item])
     store.getState().select([item.id])
+    pushRecent(ref)
+    setRecentTick((t) => t + 1)
   }
 
   const addShape = (s: ShapeDef) => {
@@ -158,37 +201,53 @@ export function ElementsPanel() {
       </div>
       {tab === 'stickers' ? (
         <>
-        <h3>Shapes</h3>
-        <div className="shape-row">
-          {BASIC_SHAPES.map((s, i) => (
-            <button key={s.shape} className="sticker-cell" data-testid={`shape-${s.shape}`} title={s.label} aria-label={s.label} onClick={() => addShape(s)}>
-              <MiniCanvas width={56} height={56} draw={BASIC_PREVIEWS[i]} />
-            </button>
-          ))}
-        </div>
-        <h3>Paper and tape</h3>
-        <div className="shape-row">
-          {SHAPES.map((s, i) => (
-            <button key={s.shape} className="sticker-cell" data-testid={`shape-${s.shape}`} title={s.label} aria-label={s.label} onClick={() => addShape(s)}>
-              <MiniCanvas width={56} height={56} draw={PREVIEWS[i]} />
-            </button>
-          ))}
-        </div>
-        <h3>Stickers</h3>
-        <div className="chips chips--tight" role="group" aria-label="Sticker packs">
-          {['all', ...STICKER_PACKS].map((p) => (
-            <button key={p} className="chip" data-testid={`sticker-pack-${p}`} aria-pressed={pack === p} onClick={() => setPack(p)}>
-              {p[0].toUpperCase() + p.slice(1)}
-            </button>
-          ))}
-        </div>
-        <div className="sticker-grid">
-          {BUILTIN_STICKERS.filter((s) => pack === 'all' || s.pack === pack).map((s) => (
-            <button key={s.id} className="sticker-cell" data-testid={`sticker-${s.id}`} title={s.label} aria-label={s.label} onClick={() => add({ set: 'builtin', id: s.id })}>
-              <img src={s.url} alt="" draggable={false} />
-            </button>
-          ))}
-        </div>
+          <label className="panel-search">
+            <Search size={15} strokeWidth={1.75} />
+            <input data-testid="sticker-search" type="search" placeholder="Search stickers" value={stickerQuery} onChange={(e) => setStickerQuery(e.target.value)} aria-label="Search stickers" />
+          </label>
+          {stickerQuery.trim() ? (
+            <>
+              {found.length === 0 && <p className="panel__hint">No stickers match “{stickerQuery}”.</p>}
+              <StickerGrid stickers={found} onAdd={(s) => add({ set: 'builtin', id: s.id })} />
+            </>
+          ) : (
+            <>
+              <RecentRow onAdd={(ref) => add(ref)} />
+              <h3>Shapes</h3>
+              <div className="shape-row">
+                {BASIC_SHAPES.map((s, i) => (
+                  <button key={s.shape} className="sticker-cell" data-testid={`shape-${s.shape}`} title={s.label} aria-label={s.label} onClick={() => addShape(s)}>
+                    <MiniCanvas width={56} height={56} draw={BASIC_PREVIEWS[i]} />
+                  </button>
+                ))}
+              </div>
+              <h3>Paper and tape</h3>
+              <div className="shape-row">
+                {SHAPES.map((s, i) => (
+                  <button key={s.shape} className="sticker-cell" data-testid={`shape-${s.shape}`} title={s.label} aria-label={s.label} onClick={() => addShape(s)}>
+                    <MiniCanvas width={56} height={56} draw={PREVIEWS[i]} />
+                  </button>
+                ))}
+              </div>
+              <h3>Stickers</h3>
+              {[
+                { label: 'Hand-drawn', packs: ['all', ...STICKER_PACKS] },
+                { label: 'Illustrated', packs: [...ILLUSTRATED_PACKS, 'icons'] },
+              ].map((g) => (
+                <div key={g.label} className="sticker-packs">
+                  <span className="sticker-packs__label">{g.label}</span>
+                  <div className="chips chips--tight" role="group" aria-label={`${g.label} packs`}>
+                    {g.packs.map((p) => (
+                      <button key={p} className="chip" data-testid={`sticker-pack-${p}`} aria-pressed={pack === p} onClick={() => setPack(p)}>
+                        {packName(p)}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
+              <StickerGrid stickers={packStickers} onAdd={(s) => add({ set: 'builtin', id: s.id })} />
+            </>
+          )}
         </>
       ) : tab === 'mine' ? (
         <MyStickers onAdd={(s) => add({ set: 'user', id: s.id }, s.width, s.height)} />

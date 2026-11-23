@@ -1773,6 +1773,25 @@ button.topnav__link:disabled {
   gap: 6px;
 }
 
+.sticker-packs {
+  margin-bottom: 8px;
+}
+
+.sticker-packs__label {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.sticker-grid--recent {
+  grid-template-columns: repeat(6, 1fr);
+  margin-bottom: 4px;
+}
+
 .sticker-cell,
 .emoji-cell {
   display: flex;
@@ -1784,6 +1803,10 @@ button.topnav__link:disabled {
   border-radius: var(--radius-sm);
   background: var(--surface-2);
   cursor: pointer;
+}
+
+.sticker-cell {
+  background: #f4f4f6;
 }
 
 .sticker-cell:hover,

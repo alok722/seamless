@@ -4,13 +4,13 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "node scripts/prepare-emoji.mjs && vite",
-    "build": "node scripts/prepare-emoji.mjs && tsc -b && vite build",
-    "app": "node scripts/prepare-emoji.mjs && vite build && vite preview",
+    "dev": "node scripts/prepare-emoji.mjs && node scripts/prepare-stickers.mjs && vite",
+    "build": "node scripts/prepare-emoji.mjs && node scripts/prepare-stickers.mjs && tsc -b && vite build",
+    "app": "node scripts/prepare-emoji.mjs && node scripts/prepare-stickers.mjs && vite build && vite preview",
     "typecheck": "tsc -b --noEmit",
     "lint": "oxlint",
-    "test": "node scripts/prepare-emoji.mjs && vitest run",
-    "test:unit": "node scripts/prepare-emoji.mjs && vitest run --project unit",
+    "test": "node scripts/prepare-emoji.mjs && node scripts/prepare-stickers.mjs && vitest run",
+    "test:unit": "node scripts/prepare-emoji.mjs && node scripts/prepare-stickers.mjs && vitest run --project unit",
     "test:browser": "vitest run --project browser",
     "test:e2e": "playwright test"
   },
@@ -46,6 +46,8 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@lobehub/fluent-emoji-flat": "1.1.0",
+    "@phosphor-icons/core": "2.1.1",
     "@playwright/test": "^1.65.1",
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",
