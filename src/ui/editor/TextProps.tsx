@@ -5,7 +5,7 @@ import { MAX_FONT_SIZE, MIN_FONT_SIZE } from '../../text/style'
 import { useEditorContext } from './editorContext'
 import { ColorField } from './fields/ColorField'
 import { SliderField } from './fields/SliderField'
-import { loadFont } from './textSelection'
+import { loadFont, loadLatestFont } from './textSelection'
 
 function withText(d: ProjectDoc, id: string, f: (style: TextStyle, it: TextItem) => void) {
   const it = d.items.find((i) => i.id === id)
@@ -26,8 +26,7 @@ export function TextProps({ item }: { item: TextItem }) {
 
   const setFont = async (fontFamily: string) => {
     const fontWeight = fontHasBold(fontFamily) ? style.fontWeight : 400
-    await loadFont({ fontFamily, fontWeight })
-    set({ fontFamily, fontWeight })
+    if (await loadLatestFont({ fontFamily, fontWeight })) set({ fontFamily, fontWeight })
   }
 
   return (

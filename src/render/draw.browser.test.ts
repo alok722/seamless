@@ -191,3 +191,18 @@ test('flipX mirrors the sticker', async () => {
   expect(dark(plain, 150, 200)).toBeGreaterThan(dark(plain, 0, 50))
   expect(dark(flipped, 0, 50)).toBeGreaterThan(dark(flipped, 150, 200))
 })
+
+test('text baseline matches CSS line box placement', async () => {
+  await document.fonts.load('400 64px "Anton"')
+  const t = textItem({ x: 0, y: 0, width: 600, height: 300, text: 'HH', style: { fontFamily: 'Anton', fontSize: 120, lineHeight: 1.6, color: '#000000', align: 'left' } })
+  const { c, ctx } = surface(600, 300, '#ffffff')
+  drawItem(ctx, t, assetsOf(new Map()))
+  ctx.font = '400 120px "Anton"'
+  const m = ctx.measureText('HH')
+  const lh = 120 * 1.6
+  const baseline = (lh - (m.fontBoundingBoxAscent + m.fontBoundingBoxDescent)) / 2 + m.fontBoundingBoxAscent
+  const d = ctx.getImageData(0, 0, c.width, c.height).data
+  let bottom = 0
+  for (let y = 0; y < c.height; y++) for (let x = 0; x < 200; x++) if (d[(y * c.width + x) * 4] < 100) bottom = y
+  expect(Math.abs(bottom + 1 - baseline)).toBeLessThanOrEqual(1.5)
+})

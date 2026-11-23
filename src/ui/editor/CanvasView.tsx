@@ -14,6 +14,7 @@ import { StickerNode } from './nodes/StickerNode'
 import { TextNode, type TextNodeHandlers } from './nodes/TextNode'
 import { TextEditOverlay } from './TextEditOverlay'
 import { scaleTextStyle } from '../../text/style'
+import { measureTextHeight } from '../../text/layout'
 import { CROP_OVERLAY, CropOverlay } from './CropOverlay'
 import { SlideGuides } from './SlideGuides'
 import { useThemeColors } from '../useThemeColors'
@@ -57,7 +58,8 @@ export function CanvasView() {
   const trRef = useRef<Konva.Transformer>(null)
   const spaceHeld = useSpaceHeld()
   const [editingId, setEditingId] = useState<string | null>(null)
-  const editingItem = editingId ? doc.items.find((i) => i.id === editingId) : undefined
+  const editingItem = editingId ? doc.items.find((i) => i.id === editingId && i.kind === 'text') : undefined
+  const editing = editingItem ? editingId : null
   const selectedKinds = new Set(selectedIds.map((id) => doc.items.find((i) => i.id === id)?.kind))
   const anchors = selectedKinds.size !== 1 ? ALL_ANCHORS : selectedKinds.has('text') ? TEXT_ANCHORS : selectedKinds.has('sticker') ? CORNER_ANCHORS : ALL_ANCHORS
   const { width, height } = canvasSize(doc)
@@ -87,11 +89,19 @@ export function CanvasView() {
     const tr = trRef.current
     const stage = stageRef.current
     if (!tr || !stage) return
-    const wanted = new Set(cropId ? [] : selectedIds.filter((id) => id !== editingId))
+    const wanted = new Set(cropId ? [] : selectedIds.filter((id) => id !== editing))
     const nodes = stage.find((n: Konva.Node) => n.name() === 'item' && wanted.has(n.id()))
     tr.nodes(nodes)
     tr.getLayer()?.batchDraw()
-  }, [selectedIds, doc.items, images, stickers, cropId, editingId])
+  }, [selectedIds, doc.items, images, stickers, cropId, editing])
+
+  useEffect(
+    () =>
+      store.subscribe((st) => {
+        setEditingId((id) => (id && !st.doc.items.some((i) => i.id === id) ? null : id))
+      }),
+    [store],
+  )
 
   useEffect(() => {
     const redraw = () => stageRef.current?.batchDraw()
@@ -121,7 +131,7 @@ export function CanvasView() {
         const h = node.height()
         const st = store.getState()
         const pointer = stageRef.current?.getRelativePointerPosition()
-        if (alt && pointer) {
+        if (alt && pointer && st.doc.items.find((i) => i.id === id)?.kind === 'photo') {
           const others = st.doc.items.filter((i) => i.id !== id)
           const target = hitPhotoSlot(others, canvasSize(st.doc).width, pointer)
           const self = st.doc.items.find((i) => i.id === id)
@@ -144,8 +154,6 @@ export function CanvasView() {
         store.getState().endGesture()
       },
       onTextScaleEnd: (id, node, k) => {
-        const w = node.width() * k
-        const h = node.height() * k
         const cx = node.x()
         const cy = node.y()
         node.scale({ x: 1, y: 1 })
@@ -153,10 +161,12 @@ export function CanvasView() {
         st.updateGesture((d) => {
           const it = d.items.find((i) => i.id === id)
           if (it?.kind !== 'text') return
-          it.style = scaleTextStyle(it.style, k)
-          it.width = w
-          it.x = cx - w / 2
-          it.y = cy - h / 2
+          const kEff = scaleTextStyle(it.style, k).fontSize / it.style.fontSize
+          it.style = scaleTextStyle(it.style, kEff)
+          it.width *= kEff
+          it.height = measureTextHeight(it)
+          it.x = cx - it.width / 2
+          it.y = cy - it.height / 2
           it.rotation = node.rotation()
         })
         st.endGesture()
@@ -259,8 +269,8 @@ export function CanvasView() {
                 key={it.id}
                 item={it}
                 parked={isParked(it, width)}
-                editing={editingId === it.id}
-                draggable={!spaceHeld && editingId !== it.id}
+                editing={editing === it.id}
+                draggable={!spaceHeld && editing !== it.id}
                 handlers={handlers}
               />
             ) : (

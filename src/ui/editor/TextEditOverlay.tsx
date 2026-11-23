@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from 'react'
 import type { TextItem } from '../../model/types'
-import { fontOf, pillPadding } from '../../text/layout'
+import { pillPadding } from '../../text/layout'
 import { useEditorContext } from './editorContext'
 
 export function TextEditOverlay({ item, view, onDone }: { item: TextItem; view: { x: number; y: number; scale: number }; onDone(): void }) {
@@ -23,8 +23,9 @@ export function TextEditOverlay({ item, view, onDone }: { item: TextItem; view: 
     if (!el) return
     el.focus()
     el.select()
-    fit()
   }, [])
+
+  useLayoutEffect(fit)
 
   const commit = () => {
     if (done.current) return
@@ -32,8 +33,10 @@ export function TextEditOverlay({ item, view, onDone }: { item: TextItem; view: 
     const text = ref.current?.value ?? item.text
     const s = store.getState()
     if (!text.trim()) {
-      s.select([item.id])
-      s.removeSelected()
+      s.commit((d) => {
+        d.items = d.items.filter((i) => i.id !== item.id)
+      })
+      s.select(s.selectedIds.filter((id) => id !== item.id))
     } else if (text !== item.text) s.updateText(item.id, { text })
     onDone()
   }
@@ -49,6 +52,7 @@ export function TextEditOverlay({ item, view, onDone }: { item: TextItem; view: 
       onInput={fit}
       onBlur={commit}
       onKeyDown={(e) => {
+        if (e.nativeEvent.isComposing) return
         if (e.key === 'Escape' || (e.key === 'Enter' && (e.metaKey || e.ctrlKey))) {
           e.preventDefault()
           commit()
@@ -60,10 +64,9 @@ export function TextEditOverlay({ item, view, onDone }: { item: TextItem; view: 
         width: item.width * k,
         minHeight: item.height * k,
         transform: `rotate(${item.rotation}deg)`,
-        transformOrigin: `${(item.width * k) / 2}px ${(item.height * k) / 2}px`,
+        transformOrigin: 'center',
         padding: pad,
-        font: fontOf({ ...style, fontSize: style.fontSize * k }),
-        lineHeight: style.lineHeight,
+        font: `${style.fontWeight} ${style.fontSize * k}px/${style.lineHeight} "${style.fontFamily}"`,
         letterSpacing: `${style.letterSpacing * k}px`,
         textAlign: style.align,
         textTransform: style.uppercase ? 'uppercase' : 'none',

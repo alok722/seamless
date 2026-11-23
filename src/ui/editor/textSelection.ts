@@ -9,6 +9,14 @@ export function useSelectedText(): TextItem | undefined {
   })
 }
 
+let latestFont = 0
+
+export async function loadLatestFont(style: Pick<TextStyle, 'fontFamily' | 'fontWeight'>): Promise<boolean> {
+  const me = ++latestFont
+  await loadFont(style)
+  return me === latestFont
+}
+
 export async function loadFont(style: Pick<TextStyle, 'fontFamily' | 'fontWeight'>) {
   try {
     await document.fonts.load(`${style.fontWeight} 64px "${style.fontFamily}"`)

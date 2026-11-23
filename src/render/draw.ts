@@ -78,34 +78,32 @@ export function drawText(ctx: Ctx, item: TextItem): void {
   const k = Math.hypot(m.a, m.b)
   const x = style.align === 'left' ? pad : style.align === 'right' ? item.width - pad : item.width / 2
   ctx.textAlign = style.align
-  ctx.textBaseline = 'middle'
+  ctx.textBaseline = 'alphabetic'
+  const metrics = ctx.measureText('M')
+  const ascent = metrics.fontBoundingBoxAscent
+  const baseline = (lineHeightPx - (ascent + metrics.fontBoundingBoxDescent)) / 2 + ascent
   ctx.fillStyle = style.color
   ctx.lineJoin = 'round'
-  const shadowOn = () => {
-    if (!style.shadow) return
+  const ys = lines.map((_, i) => pad + lineHeightPx * i + baseline)
+  const stroke = style.stroke && style.stroke.width > 0 ? style.stroke : null
+  if (stroke) {
+    ctx.strokeStyle = stroke.color
+    ctx.lineWidth = stroke.width
+  }
+  if (style.shadow) {
+    ctx.save()
     ctx.shadowColor = style.shadow.color
     ctx.shadowBlur = style.shadow.blur * k
     ctx.shadowOffsetX = style.shadow.offsetX * k
     ctx.shadowOffsetY = style.shadow.offsetY * k
+    lines.forEach((line, i) => {
+      if (stroke) ctx.strokeText(line.text, x, ys[i])
+      ctx.fillText(line.text, x, ys[i])
+    })
+    ctx.restore()
   }
-  const shadowOff = () => {
-    ctx.shadowColor = 'transparent'
-    ctx.shadowBlur = 0
-    ctx.shadowOffsetX = 0
-    ctx.shadowOffsetY = 0
-  }
-  lines.forEach((line, i) => {
-    const y = pad + lineHeightPx * (i + 0.5)
-    shadowOn()
-    if (style.stroke && style.stroke.width > 0) {
-      ctx.strokeStyle = style.stroke.color
-      ctx.lineWidth = style.stroke.width
-      ctx.strokeText(line.text, x, y)
-      shadowOff()
-    }
-    ctx.fillText(line.text, x, y)
-    shadowOff()
-  })
+  if (stroke) lines.forEach((line, i) => ctx.strokeText(line.text, x, ys[i]))
+  lines.forEach((line, i) => ctx.fillText(line.text, x, ys[i]))
 }
 
 export function drawSticker(ctx: Ctx, item: StickerItem, img: ImageSource | undefined): void {

@@ -51,5 +51,5 @@ export function fontHasBold(family: string): boolean {
 export async function ensureFonts(doc: ProjectDoc): Promise<void> {
   const specs = new Set<string>()
   for (const it of doc.items) if (it.kind === 'text') specs.add(`${it.style.fontWeight} 64px "${it.style.fontFamily}"`)
-  await Promise.all([...specs].map((s) => document.fonts.load(s)))
+  await Promise.allSettled([...specs].map((s) => document.fonts.load(s)))
 }

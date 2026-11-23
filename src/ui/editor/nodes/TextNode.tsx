@@ -56,7 +56,9 @@ export const TextNode = memo(function TextNode({
         if (Math.abs(n.scaleX() - n.scaleY()) < 1e-6 && Math.abs(n.scaleX() - 1) > 1e-6) return
         const w = Math.max(20, Math.abs(n.width() * n.scaleX()))
         const h = measureTextHeight({ ...item, width: w })
-        n.setAttrs({ scaleX: 1, scaleY: 1, width: w, height: h, offsetX: w / 2, offsetY: h / 2 })
+        const dh = (h - n.height()) / 2
+        const rad = (n.rotation() * Math.PI) / 180
+        n.setAttrs({ scaleX: 1, scaleY: 1, width: w, height: h, offsetX: w / 2, offsetY: h / 2, x: n.x() - Math.sin(rad) * dh, y: n.y() + Math.cos(rad) * dh })
       }}
       onTransformEnd={(e) => {
         const n = e.target

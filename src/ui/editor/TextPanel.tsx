@@ -4,7 +4,7 @@ import { FONTS, fontHasBold, type FontCategory } from '../../text/fonts'
 import { fontOf, measureTextHeight } from '../../text/layout'
 import { BODY_STYLE, HEADING_STYLE, newTextItem, TEXT_PRESETS } from '../../text/presets'
 import { useEditorContext } from './editorContext'
-import { loadFont, useSelectedText } from './textSelection'
+import { loadFont, loadLatestFont, useSelectedText } from './textSelection'
 import { freeSpot, slideCenterNearView } from './placement'
 
 const NEW_TEXT_WIDTH = 800
@@ -32,7 +32,7 @@ export function TextPanel() {
   const setFont = async (family: string) => {
     if (!selected) return
     const fontWeight = fontHasBold(family) ? selected.style.fontWeight : 400
-    await loadFont({ fontFamily: family, fontWeight })
+    if (!(await loadLatestFont({ fontFamily: family, fontWeight }))) return
     store.getState().updateText(selected.id, { style: { fontFamily: family, fontWeight } })
   }
 
@@ -55,6 +55,7 @@ export function TextPanel() {
             className="text-preset"
             data-testid={`text-preset-${p.id}`}
             title={p.label}
+            aria-label={`${p.label} style`}
             style={{
               fontFamily: `"${p.style.fontFamily}"`,
               fontWeight: p.style.fontWeight,
