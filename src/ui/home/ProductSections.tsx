@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { Link } from 'wouter'
 import { FORMATS, MAX_SLIDES } from '../../model/formats'
 import { BUILTIN_STICKERS } from '../../stickers/builtin'
-import { EMOJI } from '../../stickers/emoji'
+import { EMOJI_COUNT } from '../../stickers/emojiCount'
 import { ideaOptions } from '../../templates/catalog'
 import { IDEAS } from '../../templates/ideas'
 import { renderIdea } from '../../templates/ideas/preview'
@@ -73,7 +73,7 @@ function Showcase({ option }: { option: TemplateOption }) {
   )
 }
 
-const STICKER_COUNT = (EMOJI.length + BUILTIN_STICKERS.length).toLocaleString('en')
+const STICKER_COUNT = (EMOJI_COUNT + BUILTIN_STICKERS.length).toLocaleString('en')
 const OCCASION_COUNT = new Set(IDEAS.map((d) => d.occasion)).size
 const FORMAT_COUNT = Object.keys(FORMATS).length
 

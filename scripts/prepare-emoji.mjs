@@ -10,6 +10,7 @@ const source = require('emoji-datasource/emoji.json')
 const svgDir = dirname(require.resolve('@twemoji/svg/package.json'))
 const outDir = join(root, 'public', 'emoji')
 const dataFile = join(root, 'src', 'stickers', 'emojiData.json')
+const countFile = join(root, 'src', 'stickers', 'emojiCount.ts')
 
 function twemojiFile(unified) {
   const lower = unified.toLowerCase()
@@ -27,4 +28,6 @@ const copied = syncDir(outDir, new Map(entries.map(({ u }) => [`${u}.svg`, join(
 const data = entries.map(({ e, u }) => ({ c: e.category, n: e.name.toLowerCase(), k: e.short_names, u }))
 const json = `${JSON.stringify(data)}\n`
 if (!existsSync(dataFile) || readFileSync(dataFile, 'utf8') !== json) writeFileSync(dataFile, json)
+const count = `export const EMOJI_COUNT = ${data.length}\n`
+if (!existsSync(countFile) || readFileSync(countFile, 'utf8') !== count) writeFileSync(countFile, count)
 console.log(`emoji: ${data.length} entries, ${copied} svgs copied`)

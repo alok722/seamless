@@ -139,6 +139,7 @@ Superpowers process skills drive the workflow: `superpowers:brainstorming`, `sup
 - **Decorative renders** (template previews on the home page) go through `whenIdle` in `src/ui/home/DeckHooks.ts`: on screen, then a 2.5 s dwell, then idle. Starting them sooner makes them run on after a quick navigation and starves editor e2e tests.
 - **`hover-contrast.mjs` can't parse `color-mix()`** backgrounds (Chrome reports `color(srgb …)`); prefer a solid token base with a translucent tint over it when a hovered background must be audited.
 - **Design templates are photo-first**: photos cover 45–65% of the canvas; when a concept is a sequence that won't fit, add slides instead of cutting it. The `design-template` skill has the full budget and `coverage.mjs`.
+- **Route changes scroll to top** in `App.tsx` with `useLayoutEffect`, so a page's own mount scroll (PillNav's Start creating) still wins. Never write `useEffect(() => window.scrollTo(...))`: Chromium's `scrollTo` returns a Promise, and React crashes on a non-function effect return.
 - **Tooltips**: `data-tip` + `aria-description`, not `title`, and never inside an `overflow: hidden` ancestor.
 - **localStorage can throw** (private mode): wrap it like `useStoredChoice` and `theme.ts` do.
 - **Lazy previews** use `IntersectionObserver`; key preview components by anything that changes their aspect.

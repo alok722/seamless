@@ -1,5 +1,5 @@
-import { useEffect } from 'react'
-import { Route, Switch } from 'wouter'
+import { useEffect, useLayoutEffect } from 'react'
+import { Route, Switch, useLocation } from 'wouter'
 import { EditorScreen } from './ui/editor/EditorScreen'
 import { HomeScreen } from './ui/home/HomeScreen'
 import { NoticeBar } from './ui/NoticeBar'
@@ -10,6 +10,10 @@ function preventFileNavigation(e: DragEvent) {
 }
 
 export default function App() {
+  const [location] = useLocation()
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0)
+  }, [location])
   useEffect(() => {
     window.addEventListener('dragover', preventFileNavigation)
     window.addEventListener('drop', preventFileNavigation)

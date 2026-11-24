@@ -121,7 +121,7 @@ export function NewCarousel({
       <div className={`dropzone ${dragging ? 'dropzone--over' : ''} ${busy ? 'dropzone--busy' : ''}`} data-testid="dropzone">
         <Strip format={format} thumbs={busy ? progress.thumbs : []} />
         {busy ? (
-          <div className="dropzone__status" data-testid="import-progress" aria-live="polite">
+          <div className="dropzone__status" data-testid="import-progress" aria-live="polite" tabIndex={-1}>
             <div className="dropzone__row">
               <span className="dropzone__label">
                 Importing {progress.done} of {progress.total}

@@ -86,7 +86,7 @@ export function HeroArt() {
           key={s.key}
           className={`hero__sparkle hero__sparkle--${s.tone}`}
           viewBox="0 0 24 24"
-          style={{ left: s.x, top: s.y, width: s.size, height: s.size, animationDelay: `${s.key * -0.9}s` }}
+          style={{ left: s.x, top: s.y, width: s.size, height: s.size, animationDelay: `${s.key * 0.15}s` }}
         >
           <path d={SPARKLE} />
         </svg>

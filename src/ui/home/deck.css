@@ -732,6 +732,13 @@
   animation-play-state: running;
 }
 
+.deck.is-paused .deck-card .deck-phone__strip,
+.deck.is-paused .deck-card .deck-phone__dots span,
+.deck.is-paused .deck-loading,
+.deck.is-paused .deck-phone__empty {
+  animation-play-state: paused;
+}
+
 @keyframes deck-swipe {
   0%,
   18% {
@@ -1111,6 +1118,7 @@
   .deck-card.is-return,
   .deck-phone__strip,
   .deck-phone__dots span,
+  .deck-phone__empty,
   .deck-loading {
     animation: none;
   }

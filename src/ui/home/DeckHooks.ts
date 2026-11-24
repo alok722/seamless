@@ -2,15 +2,19 @@ import { useEffect, useState, type RefObject } from 'react'
 
 const REDUCE = '(prefers-reduced-motion: reduce)'
 
-export function useReducedMotion() {
-  const [reduce, setReduce] = useState(() => matchMedia(REDUCE).matches)
+export function useMedia(query: string) {
+  const [matches, setMatches] = useState(() => matchMedia(query).matches)
   useEffect(() => {
-    const mq = matchMedia(REDUCE)
-    const on = () => setReduce(mq.matches)
+    const mq = matchMedia(query)
+    const on = () => setMatches(mq.matches)
     mq.addEventListener('change', on)
     return () => mq.removeEventListener('change', on)
-  }, [])
-  return reduce
+  }, [query])
+  return matches
+}
+
+export function useReducedMotion() {
+  return useMedia(REDUCE)
 }
 
 export function useInView(ref: RefObject<Element | null>, rootMargin = '0px') {

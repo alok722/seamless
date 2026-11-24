@@ -5,9 +5,9 @@ import './marquee.css'
 function choosePhotos() {
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
   document.querySelector('.compose')?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' })
-  const btn = document.querySelector<HTMLButtonElement>('[data-testid="new-with-photos"]')
-  btn?.focus({ preventScroll: true })
-  btn?.click()
+  const target = document.querySelector<HTMLElement>('[data-testid="new-with-photos"], [data-testid="import-progress"]')
+  target?.focus({ preventScroll: true })
+  if (target?.dataset.testid === 'new-with-photos') target.click()
 }
 
 function Marks() {

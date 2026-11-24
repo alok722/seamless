@@ -20,6 +20,7 @@ export async function newProjectWith(page: Page, files: string[]) {
   await page.getByTestId('new-with-photos').click()
   await (await chooser).setFiles(files)
   await expect(page).toHaveURL(/\/p\//)
+  await page.waitForFunction(() => (window as unknown as { __editor?: unknown }).__editor)
 }
 
 export interface EditorSnapshot {

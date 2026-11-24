@@ -13,7 +13,7 @@ let startPending = false
 function focusStart() {
   const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches
   document.querySelector('.compose')?.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'center' })
-  document.querySelector<HTMLElement>('[data-testid="new-with-photos"]')?.focus({ preventScroll: true })
+  document.querySelector<HTMLElement>('[data-testid="new-with-photos"], [data-testid="import-progress"]')?.focus({ preventScroll: true })
 }
 
 export function PillNav({ active, children }: { active: NavPage; children?: ReactNode }) {

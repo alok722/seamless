@@ -20,6 +20,10 @@ No account. No server. No paywall. Your photos never leave your machine. 🔒
 - 💾 **Autosave**, plus `.seamless` backups you can move between devices
 - 🌗 Light and dark themes, and it works offline as an installable app
 
+## 🔮 Upcoming features
+
+- 🧷 **Collages**: a Collage templates section for single-slide posts. Every collage template is one slide and holds 1, 2, 3 or 4 photos, so you can make a quick standalone post without building a whole carousel.
+
 ## 🚀 Quick start
 
 ```bash

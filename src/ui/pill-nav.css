@@ -61,7 +61,7 @@
   outline-offset: 2px;
 }
 
-.topnav__count {
+.pillnav .topnav__count {
   min-width: 30px;
   padding: 1px 7px;
   border-radius: var(--pill);
@@ -87,7 +87,7 @@
   color: var(--text);
 }
 
-.topnav__cta {
+.pillnav .topnav__cta {
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -109,17 +109,17 @@
     box-shadow 0.12s ease;
 }
 
-.topnav__cta:hover {
+.pillnav .topnav__cta:hover {
   transform: translateY(-1px);
   box-shadow: 0 4px 0 var(--pop-violet);
 }
 
-.topnav__cta:active {
+.pillnav .topnav__cta:active {
   transform: translateY(2px);
   box-shadow: 0 1px 0 var(--pop-violet);
 }
 
-.topnav__cta:focus-visible {
+.pillnav .topnav__cta:focus-visible {
   outline: 3px solid var(--pop-violet);
   outline-offset: 3px;
 }
@@ -166,12 +166,12 @@
     height: 38px;
   }
 
-  .topnav__count {
+  .pillnav .topnav__count {
     min-width: 0;
     padding: 1px 6px;
   }
 
-  .topnav__cta {
+  .pillnav .topnav__cta {
     height: 40px;
     margin-left: 4px;
     padding: 0 12px 0 14px;
@@ -180,12 +180,12 @@
 }
 
 @media (max-width: 440px) {
-  .topnav__cta {
+  .pillnav .topnav__cta {
     position: relative;
   }
 
   .pillnav .brand__name,
-  .topnav__cta-more {
+  .pillnav .topnav__cta-more {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -196,9 +196,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .topnav__cta,
-  .topnav__cta:hover,
-  .topnav__cta:active {
+  .pillnav .topnav__cta,
+  .pillnav .topnav__cta:hover,
+  .pillnav .topnav__cta:active {
     transition: none;
     transform: none;
   }

@@ -7,7 +7,7 @@ import type { Format } from '../../model/types'
 import { assetsOf, type ImageSource } from '../../render/assets'
 import { saveProject } from '../../storage/projectsRepo'
 import { applyTemplate } from '../../templates/apply'
-import { familyName, FAMILIES, listDesigned, listTemplates } from '../../templates/catalog'
+import { familyName, listDesigned, listTemplates } from '../../templates/catalog'
 import { IDEAS } from '../../templates/ideas'
 import { OCCASIONS } from '../../templates/ideas/occasions'
 import type { TemplateOption } from '../../templates/types'
@@ -21,7 +21,7 @@ import { TEMPLATE_KINDS } from './templateKind'
 import { TemplateTabs } from './TemplateTabs'
 import { TagChips } from './TagChips'
 import { ThemeChips } from './ThemeChips'
-import { isShown, type Look } from './themeFilter'
+import { activeFamily, familyChips, isShown, type Look } from './themeFilter'
 import { useStoredChoice } from './useStoredChoice'
 import './templates.css'
 
@@ -93,7 +93,9 @@ export function TemplateBrowserScreen() {
   const [creating, setCreating] = useState(false)
   const base = useMemo(() => createProject({ format, slides }), [format, slides])
   const options = useMemo(() => [...listDesigned(count, slides, format), ...listTemplates(count, slides, format)], [count, slides, format])
-  const shown = options.filter((o) => isShown(o, { family: filter, look, tag, count }))
+  const families = familyChips(options)
+  const active = activeFamily(filter, families)
+  const shown = options.filter((o) => isShown(o, { family: active, look, tag, count }))
   const ids = useMemo(() => Array.from({ length: count }, (_, i) => placeholderId(i)), [count])
 
   const start = async (option: TemplateOption) => {
@@ -144,13 +146,13 @@ export function TemplateBrowserScreen() {
         ) : (
           <>
             <div className="chips" role="group" aria-label="Filter templates">
-              {(['all', 'designed', ...FAMILIES.map((f) => f.id)] as const).map((key) => (
-                <button key={key} className="chip" data-testid={`tb-filter-${key}`} aria-pressed={filter === key} onClick={() => setFilter(key)}>
+              {(['all', 'designed', ...families] as const).map((key) => (
+                <button key={key} className="chip" data-testid={`tb-filter-${key}`} aria-pressed={active === key} onClick={() => setFilter(key)}>
                   {familyName(key)}
                 </button>
               ))}
             </div>
-            {filter === 'designed' ? <TagChips value={tag} onChange={setTag} testPrefix="tb-tag" /> : <ThemeChips value={look} onChange={setLook} testPrefix="tb-theme" />}
+            {active === 'designed' ? <TagChips value={tag} onChange={setTag} testPrefix="tb-tag" /> : <ThemeChips value={look} onChange={setLook} testPrefix="tb-theme" />}
             <p className="tpl-count">{shown.length} layouts{samples.state === 'ready' ? ' · shown with sample photos' : ''}</p>
             <div className="tpl-grid" data-testid="tpl-grid" data-samples={samples.state}>
               {shown.map((o) => (

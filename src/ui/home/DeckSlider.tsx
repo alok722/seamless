@@ -1,6 +1,6 @@
 import { ArrowLeft, ArrowRight, Pause, Play } from 'lucide-react'
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
-import { useInView, useReducedMotion } from './DeckHooks'
+import { useInView, useMedia, useReducedMotion } from './DeckHooks'
 
 export interface DeckCard {
   id: string
@@ -19,6 +19,7 @@ interface Motion {
 const AUTO_MS = 5000
 const SWIPE_PX = 56
 const MOVE_PX = 6
+const STACKED = '(max-width: 900px)'
 
 export function DeckSlider({ cards, intro, labelledBy, testId }: { cards: DeckCard[]; intro: ReactNode; labelledBy: string; testId?: string }) {
   const n = cards.length
@@ -34,6 +35,7 @@ export function DeckSlider({ cards, intro, labelledBy, testId }: { cards: DeckCa
   const moved = useRef(false)
   const inView = useInView(root)
   const reduced = useReducedMotion()
+  const stacked = useMedia(STACKED)
   const rotating = !reduced && !stopped && !hovered && !focused && inView && drag === null
 
   const go = (to: number, kind: 'throw' | 'return', side: number, fromX = 0) => {
@@ -57,13 +59,15 @@ export function DeckSlider({ cards, intro, labelledBy, testId }: { cards: DeckCa
   }, [rotating, active])
 
   const onKeyDown = (e: KeyboardEvent) => {
+    const onTab = (e.target as HTMLElement).getAttribute('role') === 'tab'
     const keys: Record<string, number> = { ArrowRight: active + 1, ArrowLeft: active - 1, Home: 0, End: n - 1 }
+    if (onTab && !stacked) Object.assign(keys, { ArrowDown: active + 1, ArrowUp: active - 1 })
     if (!(e.key in keys)) return
     e.preventDefault()
     const to = ((keys[e.key] % n) + n) % n
-    if (e.key === 'ArrowLeft') prev()
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') prev()
     else pick(to)
-    if ((e.target as HTMLElement).getAttribute('role') === 'tab') tabs.current[to]?.focus()
+    if (onTab) tabs.current[to]?.focus()
   }
 
   const onPointerDown = (e: PointerEvent<HTMLElement>) => {
@@ -89,13 +93,15 @@ export function DeckSlider({ cards, intro, labelledBy, testId }: { cards: DeckCa
     if (!s?.captured) return
     const dx = e.clientX - s.x
     setDrag(null)
-    if (e.type === 'pointerup' && Math.abs(dx) >= SWIPE_PX) go(active + 1, 'throw', Math.sign(dx), dx)
+    if (e.type !== 'pointerup' || Math.abs(dx) < SWIPE_PX) return
+    if (dx < 0) go(active + 1, 'throw', -1, dx)
+    else prev()
   }
 
   return (
     <section
       ref={root}
-      className="deck"
+      className={stopped ? 'deck is-paused' : 'deck'}
       aria-roledescription="carousel"
       aria-labelledby={labelledBy}
       data-testid={testId}
@@ -107,7 +113,7 @@ export function DeckSlider({ cards, intro, labelledBy, testId }: { cards: DeckCa
     >
       <div className="deck__side">
         <div className="deck__intro">{intro}</div>
-        <div className="deck__tabs" role="tablist" aria-label="Features">
+        <div className="deck__tabs" role="tablist" aria-label="Features" aria-orientation={stacked ? 'horizontal' : 'vertical'}>
           {cards.map((c, i) => (
             <button
               key={c.id}
@@ -145,7 +151,7 @@ export function DeckSlider({ cards, intro, labelledBy, testId }: { cards: DeckCa
             <button
               type="button"
               className="deck__btn deck__btn--ghost"
-              aria-label={stopped ? 'Play slideshow' : 'Pause slideshow'}
+              aria-label="Pause slideshow"
               aria-pressed={stopped}
               onClick={() => setStopped((s) => !s)}
             >

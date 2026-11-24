@@ -7,7 +7,7 @@ import { createProject } from '../../model/project'
 import type { PhotoItem, ProjectDoc } from '../../model/types'
 import { assetsOf, backgroundCanvas, sizeOf, type ImageSource } from '../../render/assets'
 import { templatePhotos } from '../../templates/apply'
-import { familyName, FAMILIES, listDesigned, listTemplates, templateById, userTemplateOptions } from '../../templates/catalog'
+import { familyName, listDesigned, listTemplates, templateById, userTemplateOptions } from '../../templates/catalog'
 import type { SlotRect, TemplateOption } from '../../templates/types'
 import { deleteUserTemplate, listUserTemplates, saveUserTemplate } from '../../templates/user'
 import { IdeaGallery } from '../templates/IdeaGallery'
@@ -16,7 +16,7 @@ import { TEMPLATE_KINDS } from '../templates/templateKind'
 import { TemplateTabs } from '../templates/TemplateTabs'
 import { TemplateThumb } from '../templates/TemplateThumb'
 import { ThemeChips } from '../templates/ThemeChips'
-import { isShown, type Look } from '../templates/themeFilter'
+import { activeFamily, familyChips, isShown, type Look } from '../templates/themeFilter'
 import { useStoredChoice } from '../templates/useStoredChoice'
 import { useEditor, useEditorContext } from './editorContext'
 
@@ -106,7 +106,9 @@ export function TemplatesPanel() {
   const assets = useMemo(() => assetsOf(small, backgroundCanvas(preview, small, Infinity, backgroundImage)), [small, preview, backgroundImage])
   const options = useMemo(() => listTemplates(count, slides, format), [count, slides, format])
   const designed = useMemo(() => listDesigned(count, slides, format), [count, slides, format])
-  const shown = [...mine, ...designed, ...options].filter((o) => isShown(o, { family: filter, look, tag, count }))
+  const families = familyChips(options)
+  const active = activeFamily(filter, families)
+  const shown = [...mine, ...designed, ...options].filter((o) => isShown(o, { family: active, look, tag, count }))
   const currentOption = templateId ? (templateById(templateId, count, slides, format) ?? mine.find((o) => o.id === templateId) ?? null) : null
 
   const shuffle = () => {
@@ -181,18 +183,18 @@ export function TemplatesPanel() {
             {liveIds.length} photo{liveIds.length === 1 ? '' : 's'} · {slides} slide{slides === 1 ? '' : 's'} · {FORMATS[format].label}
           </p>
           <div className="chips" role="group" aria-label="Filter templates">
-            {(['all', 'mine', 'designed', ...FAMILIES.map((f) => f.id)] as const).map((key) => (
-              <button key={key} className="chip" data-testid={`tpl-filter-${key}`} aria-pressed={filter === key} onClick={() => setFilter(key)}>
+            {(['all', 'mine', 'designed', ...families] as const).map((key) => (
+              <button key={key} className="chip" data-testid={`tpl-filter-${key}`} aria-pressed={active === key} onClick={() => setFilter(key)}>
                 {familyName(key)}
               </button>
             ))}
           </div>
-          {filter === 'designed' ? (
+          {active === 'designed' ? (
             <TagChips value={tag} onChange={setTag} testPrefix="tpl-tag" />
           ) : (
-            filter !== 'mine' && <ThemeChips value={look} onChange={setLook} testPrefix="tpl-theme" />
+            active !== 'mine' && <ThemeChips value={look} onChange={setLook} testPrefix="tpl-theme" />
           )}
-          {filter === 'mine' && shown.length === 0 && (
+          {active === 'mine' && shown.length === 0 && (
             <p className="panel__hint">
               No saved templates for {slides} slide{slides === 1 ? '' : 's'} in {FORMATS[format].label}. Use Save as template to keep this layout.
             </p>
