@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { dropStaleCaches, warmCache } from '../warmCache'
+import { dropStaleCaches, servesCache, warmCache } from '../warmCache'
 
 const NAME = 'warm-cache-test'
 const NAMES = [NAME, 'seamless-stickers', 'seamless-stickers-aaaa1111', 'seamless-stickers-bbbb2222', 'seamless-stickers-user', 'unrelated-test']
@@ -27,5 +27,19 @@ describe('dropStaleCaches', () => {
     await dropStaleCaches('seamless-stickers-bbbb2222')
     const keys = await caches.keys()
     expect(NAMES.filter((n) => keys.includes(n))).toEqual([NAME, 'seamless-stickers-bbbb2222', 'seamless-stickers-user', 'unrelated-test'])
+  })
+})
+
+describe('servesCache', () => {
+  const sw = (name: string) => `data:text/javascript,${encodeURIComponent(`e.registerRoute(r,new e.CacheFirst({cacheName:"${name}"}),"GET")`)}`
+
+  it('is true only when the service worker script uses that cache', async () => {
+    expect(await servesCache(sw('seamless-stickers-aaaa1111'), 'seamless-stickers-aaaa1111')).toBe(true)
+    expect(await servesCache(sw('seamless-stickers-bbbb2222'), 'seamless-stickers-aaaa1111')).toBe(false)
+    expect(await servesCache(sw('seamless-stickers-aaaa11112'), 'seamless-stickers-aaaa1111')).toBe(false)
+  })
+
+  it('is false when the script cannot be fetched', async () => {
+    expect(await servesCache('http://127.0.0.1:9/sw.js', 'seamless-stickers-aaaa1111')).toBe(false)
   })
 })

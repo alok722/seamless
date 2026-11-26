@@ -34,11 +34,24 @@ export async function dropStaleCaches(current: string): Promise<void> {
   await Promise.all((await caches.keys()).filter((k) => STICKER_CACHE_NAME.test(k) && k !== current).map((k) => caches.delete(k)))
 }
 
+export async function servesCache(swUrl: string, cacheName: string): Promise<boolean> {
+  try {
+    const res = await fetch(swUrl, { cache: 'no-store' })
+    return res.ok && (await res.text()).includes(`"${cacheName}"`)
+  } catch {
+    return false
+  }
+}
+
 export function warmStickerCache(): void {
   if (!('serviceWorker' in navigator) || typeof caches === 'undefined') return
   void navigator.serviceWorker.ready
-    .then(() => new Promise((resolve) => setTimeout(resolve, WARM_DELAY)))
-    .then(() => warmCache(stickerAssetUrls(), __STICKER_CACHE__))
-    .then((missing) => (missing ? undefined : dropStaleCaches(__STICKER_CACHE__)))
+    .then(async (registration) => {
+      await new Promise((resolve) => setTimeout(resolve, WARM_DELAY))
+      const current = async () => !!registration.active && (await servesCache(registration.active.scriptURL, __STICKER_CACHE__))
+      if (!(await current())) return
+      if (await warmCache(stickerAssetUrls(), __STICKER_CACHE__)) return
+      if (await current()) await dropStaleCaches(__STICKER_CACHE__)
+    })
     .catch(() => undefined)
 }
