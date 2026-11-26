@@ -18,7 +18,7 @@ export async function warmCache(urls: string[], cacheName: string, concurrency =
   const worker = async () => {
     for (let url = queue.shift(); url; url = queue.shift()) {
       try {
-        await cache.add(url)
+        await cache.add(new Request(url, { cache: 'no-cache', headers: { 'x-seamless-warm': '1' } }))
       } catch {
         missing++
       }
@@ -34,24 +34,36 @@ export async function dropStaleCaches(current: string): Promise<void> {
   await Promise.all((await caches.keys()).filter((k) => STICKER_CACHE_NAME.test(k) && k !== current).map((k) => caches.delete(k)))
 }
 
-export async function servesCache(swUrl: string, cacheName: string): Promise<boolean> {
+const LIVE_STICKER_CACHE = new RegExp(`"(${STICKER_CACHE_PREFIX}-[0-9a-f]{8})"`)
+
+export async function liveStickerCache(swUrl: string): Promise<string | null> {
   try {
     const res = await fetch(swUrl, { cache: 'no-store' })
-    return res.ok && (await res.text()).includes(`"${cacheName}"`)
+    return res.ok ? (LIVE_STICKER_CACHE.exec(await res.text())?.[1] ?? null) : null
   } catch {
-    return false
+    return null
   }
+}
+
+export async function syncStickerCache(swUrl: string, buildCache: string, urls: string[]): Promise<void> {
+  const live = await liveStickerCache(swUrl)
+  if (!live) return
+  if (await warmCache(urls, live)) return
+  if (live === buildCache && (await liveStickerCache(swUrl)) === live) await dropStaleCaches(live)
 }
 
 export function warmStickerCache(): void {
   if (!('serviceWorker' in navigator) || typeof caches === 'undefined') return
-  void navigator.serviceWorker.ready
-    .then(async (registration) => {
-      await new Promise((resolve) => setTimeout(resolve, WARM_DELAY))
-      const current = async () => !!registration.active && (await servesCache(registration.active.scriptURL, __STICKER_CACHE__))
-      if (!(await current())) return
-      if (await warmCache(stickerAssetUrls(), __STICKER_CACHE__)) return
-      if (await current()) await dropStaleCaches(__STICKER_CACHE__)
-    })
-    .catch(() => undefined)
+  let queue = Promise.resolve()
+  const run = () => {
+    queue = queue
+      .then(() => new Promise((resolve) => setTimeout(resolve, WARM_DELAY)))
+      .then(() => navigator.serviceWorker.ready)
+      .then(async (registration) => {
+        if (registration.active) await syncStickerCache(registration.active.scriptURL, __STICKER_CACHE__, stickerAssetUrls())
+      })
+      .catch(() => undefined)
+  }
+  run()
+  navigator.serviceWorker.addEventListener('controllerchange', run)
 }

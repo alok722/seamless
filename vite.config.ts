@@ -70,7 +70,7 @@ export default defineConfig({
             options: { cacheName: 'seamless-theme-samples', expiration: { maxEntries: 300 }, cacheableResponse: { statuses: [200] } },
           },
           {
-            urlPattern: ({ url }) => url.pathname.startsWith('/emoji/') || url.pathname.startsWith('/stickers/'),
+            urlPattern: ({ url, request }) => (url.pathname.startsWith('/emoji/') || url.pathname.startsWith('/stickers/')) && !request.headers.has('x-seamless-warm'),
             handler: 'CacheFirst',
             options: { cacheName: STICKER_CACHE, cacheableResponse: { statuses: [200] } },
           },

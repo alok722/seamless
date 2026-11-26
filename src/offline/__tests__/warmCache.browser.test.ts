@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { dropStaleCaches, servesCache, warmCache } from '../warmCache'
+import { dropStaleCaches, liveStickerCache, syncStickerCache, warmCache } from '../warmCache'
 
 const NAME = 'warm-cache-test'
 const NAMES = [NAME, 'seamless-stickers', 'seamless-stickers-aaaa1111', 'seamless-stickers-bbbb2222', 'seamless-stickers-user', 'unrelated-test']
@@ -19,6 +19,12 @@ describe('warmCache', () => {
     expect(await cache.match(urls[3])).toBeUndefined()
     expect(await warmCache(urls.slice(0, 3), NAME)).toBe(0)
   })
+
+  it('marks its requests so the service worker route lets them through to the network', async () => {
+    await warmCache(['/emoji/2764.svg'], NAME)
+    const [req] = await (await caches.open(NAME)).keys()
+    expect(req.headers.get('x-seamless-warm')).toBe('1')
+  })
 })
 
 describe('dropStaleCaches', () => {
@@ -30,16 +36,49 @@ describe('dropStaleCaches', () => {
   })
 })
 
-describe('servesCache', () => {
-  const sw = (name: string) => `data:text/javascript,${encodeURIComponent(`e.registerRoute(r,new e.CacheFirst({cacheName:"${name}"}),"GET")`)}`
+const sw = (name: string) => `data:text/javascript,${encodeURIComponent(`e.registerRoute(r,new e.CacheFirst({cacheName:"${name}"}),"GET")`)}`
 
-  it('is true only when the service worker script uses that cache', async () => {
-    expect(await servesCache(sw('seamless-stickers-aaaa1111'), 'seamless-stickers-aaaa1111')).toBe(true)
-    expect(await servesCache(sw('seamless-stickers-bbbb2222'), 'seamless-stickers-aaaa1111')).toBe(false)
-    expect(await servesCache(sw('seamless-stickers-aaaa11112'), 'seamless-stickers-aaaa1111')).toBe(false)
+describe('liveStickerCache', () => {
+  it('reads the sticker cache name the service worker script uses', async () => {
+    expect(await liveStickerCache(sw('seamless-stickers-aaaa1111'))).toBe('seamless-stickers-aaaa1111')
+    expect(await liveStickerCache(sw('seamless-stickers'))).toBeNull()
   })
 
-  it('is false when the script cannot be fetched', async () => {
-    expect(await servesCache('http://127.0.0.1:9/sw.js', 'seamless-stickers-aaaa1111')).toBe(false)
+  it('is null when the script cannot be fetched', async () => {
+    expect(await liveStickerCache('http://127.0.0.1:9/sw.js')).toBeNull()
+  })
+})
+
+describe('syncStickerCache', () => {
+  const urls = ['/emoji/2764.svg', '/stickers/fluent/1f600.svg']
+
+  it('fills its own cache and drops older ones when it is the latest build', async () => {
+    await caches.open('seamless-stickers-aaaa1111')
+    await syncStickerCache(sw('seamless-stickers-bbbb2222'), 'seamless-stickers-bbbb2222', urls)
+    const keys = await caches.keys()
+    expect(NAMES.filter((n) => keys.includes(n))).toEqual(['seamless-stickers-bbbb2222'])
+    expect((await (await caches.open('seamless-stickers-bbbb2222')).keys()).length).toBe(2)
+  })
+
+  it('fills the live cache and deletes nothing when the page is outdated', async () => {
+    await caches.open('seamless-stickers-aaaa1111')
+    await syncStickerCache(sw('seamless-stickers-bbbb2222'), 'seamless-stickers-aaaa1111', urls)
+    const keys = await caches.keys()
+    expect(NAMES.filter((n) => keys.includes(n))).toEqual(['seamless-stickers-aaaa1111', 'seamless-stickers-bbbb2222'])
+    expect((await (await caches.open('seamless-stickers-bbbb2222')).keys()).length).toBe(2)
+  })
+
+  it('keeps older caches while files are still missing', async () => {
+    await caches.open('seamless-stickers')
+    await syncStickerCache(sw('seamless-stickers-bbbb2222'), 'seamless-stickers-bbbb2222', [...urls, 'http://127.0.0.1:9/x.svg'])
+    const keys = await caches.keys()
+    expect(NAMES.filter((n) => keys.includes(n))).toEqual(['seamless-stickers', 'seamless-stickers-bbbb2222'])
+  })
+
+  it('does nothing when the service worker script cannot be read', async () => {
+    await caches.open('seamless-stickers-aaaa1111')
+    await syncStickerCache('http://127.0.0.1:9/sw.js', 'seamless-stickers-bbbb2222', urls)
+    const keys = await caches.keys()
+    expect(NAMES.filter((n) => keys.includes(n))).toEqual(['seamless-stickers-aaaa1111'])
   })
 })

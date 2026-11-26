@@ -26,6 +26,17 @@ test('emoji and stickers are cached in the background after install', async ({ p
   await expect.poll(() => cachedStickerAssets(page), { timeout: 60_000 }).toBe(STICKER_ASSETS)
 })
 
+test('warm-up requests skip the service worker cache and get fresh files', async ({ page }) => {
+  await page.goto('/')
+  await page.evaluate(() => navigator.serviceWorker.ready)
+  await page.reload()
+  const name = await stickerCacheName(page)
+  await page.evaluate(async (n) => (await caches.open(n)).put('/emoji/2764.svg', new Response('<svg id="stale"/>')), name)
+  const read = (headers: Record<string, string>) => page.evaluate(async (h) => (await fetch('/emoji/2764.svg', { headers: h })).text(), headers)
+  expect(await read({})).toBe('<svg id="stale"/>')
+  expect(await read({ 'x-seamless-warm': '1' })).not.toContain('stale')
+})
+
 test('a sticker cache from an older build is dropped', async ({ page }) => {
   await page.goto('/')
   await page.evaluate(() => navigator.serviceWorker.ready)
