@@ -2,7 +2,7 @@
 
 **Make seamless Instagram panorama carousels in your browser.** Lay out photos, text and stickers on one wide canvas, export slides that line up perfectly when you swipe. ✨
 
-🌐 **Live demo:** coming soon
+🌐 **Live app:** [seamlessgram.vercel.app](https://seamlessgram.vercel.app)
 
 No account. No server. No paywall. Your photos never leave your machine. 🔒
 

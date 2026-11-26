@@ -2,6 +2,8 @@
 
 Open-source (MIT, `LICENSE`), local-only editor for seamless Instagram panorama carousels: one continuous canvas `slides × 1080` px wide, cut into slides and exported as a ZIP of per-slide images. React 19 + TypeScript (strict) + Vite, installable PWA (vite-plugin-pwa/workbox), react-konva canvas, zustand (vanilla store) + immer, Dexie over IndexedDB, fflate for ZIPs, `@fontsource` fonts, wouter routes (`/`, `/templates`, `/p/:id`). No backend, no accounts, no runtime third-party fetches. It is an independent clone of SCRL's feature set (owner approved recreating SCRL's public layout styles); spec: `docs/superpowers/specs/2026-11-23-seamless-carousel-editor-design.md`, background research: `RESEARCH.md`.
 
+Live at https://seamlessgram.vercel.app (Vercel project `seamlessgram`, config in `vercel.json`). The GitHub repo `alok722/seamless` is connected, so every push to `main` deploys to production.
+
 ## Commands
 
 | Command | What it does |
@@ -87,7 +89,7 @@ public/                   icons, backgrounds/library, samples/ (+ generated emoj
 - **TDD**: write the failing test first and watch it fail for the right reason, then implement.
 - **Tests live in `__tests__/`** next to their source; e2e tests in `e2e/`.
 - **Commit directly on `main`, only after a reviewer-subagent pass.** This repo overrides any global "never commit on main" rule. Conventional prefixes (`feat:`, `fix:`, `chore:`, `docs:`, `refactor:`). Every message ends with `Co-Authored-By: Claude <model> <noreply@anthropic.com>`, where `<model>` is the current session's model name (e.g. `Claude Opus 5.5`).
-- **Never push** to `origin` (`https://github.com/alok722/seamless.git`) unless the owner explicitly asks in the current conversation. Committing locally is fine; publishing is the owner's call.
+- **Never push** to `origin` (`https://github.com/alok722/seamless.git`) unless the owner explicitly asks in the current conversation. Committing locally is fine; publishing is the owner's call. A push to `main` also deploys the live site.
 - **Never access SCRL's private backend or copy SCRL assets.** `/apk/` is gitignored; never install or analyse untrusted or modded APKs.
 - **Never fabricate figures or results.** Report test output faithfully, flakes and failures included.
 - **Assets**: free-licensed only, credited in both `CREDITS.md` and `src/credits.ts` (`src/__tests__/credits.test.ts` checks they match). Any download needs the owner's approval with source and size stated. The app makes no runtime third-party fetches.

@@ -5,7 +5,7 @@
   "version": "0.1.0",
   "description": "Make seamless Instagram panorama carousels in your browser. Local-only, no account, no server.",
   "author": "Alok Raj",
-  "homepage": "https://github.com/alok722/seamless#readme",
+  "homepage": "https://seamlessgram.vercel.app",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/alok722/seamless.git"
