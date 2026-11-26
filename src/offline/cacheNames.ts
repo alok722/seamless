@@ -1,1 +1,1 @@
-export const STICKER_CACHE = 'seamless-stickers'
+export const STICKER_CACHE_PREFIX = 'seamless-stickers'

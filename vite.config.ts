@@ -1,8 +1,10 @@
 import react from '@vitejs/plugin-react'
 import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { defineConfig, type Plugin } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
-import { STICKER_CACHE } from './src/offline/cacheNames.ts'
+import { STICKER_CACHE_PREFIX } from './src/offline/cacheNames.ts'
 
 export const prepareAssets = (): Plugin => ({
   name: 'prepare-assets',
@@ -11,7 +13,25 @@ export const prepareAssets = (): Plugin => ({
   },
 })
 
+const STICKER_SOURCES = [
+  'scripts/prepare-emoji.mjs',
+  'scripts/prepare-stickers.mjs',
+  'node_modules/emoji-datasource/package.json',
+  'node_modules/@twemoji/svg/package.json',
+  'node_modules/@lobehub/fluent-emoji-flat/package.json',
+  'node_modules/@phosphor-icons/core/package.json',
+]
+
+export function stickerCacheName(sources = STICKER_SOURCES): string {
+  const hash = createHash('sha256')
+  for (const file of sources) hash.update(file).update(readFileSync(new URL(file, import.meta.url)))
+  return `${STICKER_CACHE_PREFIX}-${hash.digest('hex').slice(0, 8)}`
+}
+
+const STICKER_CACHE = stickerCacheName()
+
 export default defineConfig({
+  define: { __STICKER_CACHE__: JSON.stringify(STICKER_CACHE) },
   plugins: [
     react(),
     prepareAssets(),

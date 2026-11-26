@@ -4,11 +4,16 @@ import { expect, test, type Page } from '@playwright/test'
 const svgCount = (dir: string) => readdirSync(dir, { recursive: true }).filter((f) => String(f).endsWith('.svg')).length
 const STICKER_ASSETS = svgCount('public/emoji') + svgCount('public/stickers')
 
-const cachedStickerAssets = (page: Page) =>
-  page.evaluate(async () => ((await caches.has('seamless-stickers')) ? (await (await caches.open('seamless-stickers')).keys()).length : 0))
+const stickerCacheName = async (page: Page) => /cacheName:"(seamless-stickers[^"]*)"/.exec(await (await page.request.get('/sw.js')).text())![1]
 
-test('precache leaves emoji and stickers to the runtime cache', async ({ request }) => {
+const cachedStickerAssets = async (page: Page) => {
+  const name = await stickerCacheName(page)
+  return page.evaluate(async (n) => ((await caches.has(n)) ? (await (await caches.open(n)).keys()).length : 0), name)
+}
+
+test('precache leaves emoji and stickers to a versioned runtime cache', async ({ request }) => {
   const sw = await (await request.get('/sw.js')).text()
+  expect(sw).toMatch(/cacheName:"seamless-stickers-[0-9a-f]{8}"/)
   const urls = [...sw.matchAll(/url:"([^"]+)"/g)].map((m) => m[1])
   expect(urls.length).toBeGreaterThan(20)
   expect(urls.length).toBeLessThan(400)
@@ -19,6 +24,20 @@ test('emoji and stickers are cached in the background after install', async ({ p
   await page.goto('/')
   await page.evaluate(() => navigator.serviceWorker.ready)
   await expect.poll(() => cachedStickerAssets(page), { timeout: 60_000 }).toBe(STICKER_ASSETS)
+})
+
+test('a sticker cache from an older build is dropped', async ({ page }) => {
+  await page.goto('/')
+  await page.evaluate(() => navigator.serviceWorker.ready)
+  await page.evaluate(async () => (await caches.open('seamless-stickers')).put('/emoji/2764.svg', new Response('<svg/>')))
+  await page.reload()
+  const current = await stickerCacheName(page)
+  const dropped = async () => {
+    const keys = await page.evaluate(() => caches.keys())
+    return !keys.includes('seamless-stickers') && keys.includes(current)
+  }
+  await expect.poll(dropped, { timeout: 60_000 }).toBe(true)
+  expect(await cachedStickerAssets(page)).toBe(STICKER_ASSETS)
 })
 
 test('app loads offline after first visit', async ({ page, context }) => {
