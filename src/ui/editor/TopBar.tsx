@@ -11,7 +11,7 @@ import './brand.css'
 function NameField() {
   const { store } = useEditorContext()
   const name = useEditor((s) => s.doc.name)
-  useTitle(name)
+  useTitle(name, { robots: 'noindex, nofollow' })
   const [draft, setDraft] = useState<string | null>(null)
   return (
     <input

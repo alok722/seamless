@@ -122,7 +122,7 @@ test('escape cancels rename', async ({ page }) => {
 })
 
 test('window title follows the screen', async ({ page }) => {
-  await expect(page).toHaveTitle('Seamless')
+  await expect(page).toHaveTitle('Seamless — Free Instagram Panorama Carousel Maker')
   await page.getByTestId('new-blank').click()
   await expect(page).toHaveTitle('Untitled · Seamless')
   await page.goto('/templates')

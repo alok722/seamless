@@ -76,7 +76,10 @@ function Stepper({ label, value, min, max, onChange, testId }: { label: string; 
 }
 
 export function TemplateBrowserScreen() {
-  useTitle('Templates')
+  useTitle('Templates', {
+    description: 'Browse 216+ Instagram carousel design templates across 24 occasions plus classic panorama layouts. Free, editable, and ready for your photos.',
+    path: '/templates',
+  })
   const [, navigate] = useLocation()
   const [format, setFormat] = useState<Format>('portrait')
   const [slides, setSlides] = useState(4)

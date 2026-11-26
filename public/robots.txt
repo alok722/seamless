@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Allow: /templates
+Disallow: /p/
+
+Sitemap: https://seamlessgram.vercel.app/sitemap.xml
