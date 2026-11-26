@@ -3,6 +3,28 @@
   "private": true,
   "license": "MIT",
   "version": "0.1.0",
+  "description": "Make seamless Instagram panorama carousels in your browser. Local-only, no account, no server.",
+  "author": "Alok Raj",
+  "homepage": "https://github.com/alok722/seamless#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/alok722/seamless.git"
+  },
+  "bugs": {
+    "url": "https://github.com/alok722/seamless/issues"
+  },
+  "keywords": [
+    "instagram",
+    "carousel",
+    "panorama",
+    "seamless-carousel",
+    "photo-editor",
+    "pwa",
+    "react",
+    "konva",
+    "offline-first",
+    "local-first"
+  ],
   "type": "module",
   "scripts": {
     "dev": "vite",
