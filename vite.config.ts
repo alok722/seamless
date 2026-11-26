@@ -2,6 +2,7 @@ import react from '@vitejs/plugin-react'
 import { execFileSync } from 'node:child_process'
 import { defineConfig, type Plugin } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
+import { STICKER_CACHE } from './src/offline/cacheNames.ts'
 
 export const prepareAssets = (): Plugin => ({
   name: 'prepare-assets',
@@ -34,7 +35,7 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*'],
-        globIgnores: ['**/backgrounds/library/*.jpg', '**/samples/themes/**'],
+        globIgnores: ['**/backgrounds/library/*.jpg', '**/samples/themes/**', 'emoji/**', 'stickers/**'],
         maximumFileSizeToCacheInBytes: 12 * 1024 * 1024,
         navigateFallback: '/index.html',
         runtimeCaching: [
@@ -47,6 +48,11 @@ export default defineConfig({
             urlPattern: ({ url }) => url.pathname.startsWith('/samples/themes/'),
             handler: 'CacheFirst',
             options: { cacheName: 'seamless-theme-samples', expiration: { maxEntries: 300 }, cacheableResponse: { statuses: [200] } },
+          },
+          {
+            urlPattern: ({ url }) => url.pathname.startsWith('/emoji/') || url.pathname.startsWith('/stickers/'),
+            handler: 'CacheFirst',
+            options: { cacheName: STICKER_CACHE, cacheableResponse: { statuses: [200] } },
           },
         ],
       },

@@ -1,4 +1,25 @@
-import { expect, test } from '@playwright/test'
+import { readdirSync } from 'node:fs'
+import { expect, test, type Page } from '@playwright/test'
+
+const svgCount = (dir: string) => readdirSync(dir, { recursive: true }).filter((f) => String(f).endsWith('.svg')).length
+const STICKER_ASSETS = svgCount('public/emoji') + svgCount('public/stickers')
+
+const cachedStickerAssets = (page: Page) =>
+  page.evaluate(async () => ((await caches.has('seamless-stickers')) ? (await (await caches.open('seamless-stickers')).keys()).length : 0))
+
+test('precache leaves emoji and stickers to the runtime cache', async ({ request }) => {
+  const sw = await (await request.get('/sw.js')).text()
+  const urls = [...sw.matchAll(/url:"([^"]+)"/g)].map((m) => m[1])
+  expect(urls.length).toBeGreaterThan(20)
+  expect(urls.length).toBeLessThan(400)
+  expect(urls.filter((u) => u.startsWith('emoji/') || u.startsWith('stickers/'))).toEqual([])
+})
+
+test('emoji and stickers are cached in the background after install', async ({ page }) => {
+  await page.goto('/')
+  await page.evaluate(() => navigator.serviceWorker.ready)
+  await expect.poll(() => cachedStickerAssets(page), { timeout: 60_000 }).toBe(STICKER_ASSETS)
+})
 
 test('app loads offline after first visit', async ({ page, context }) => {
   await page.goto('/')
@@ -32,6 +53,7 @@ test('heic decoder is available offline', async ({ page, context }) => {
 test('emoji works offline', async ({ page, context }) => {
   await page.goto('/')
   await page.evaluate(() => navigator.serviceWorker.ready)
+  await expect.poll(() => cachedStickerAssets(page), { timeout: 60_000 }).toBe(STICKER_ASSETS)
   await page.reload()
   await context.setOffline(true)
   await page.reload()
