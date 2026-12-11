@@ -15,6 +15,7 @@ import { listProjects, saveProject } from '../../storage/projectsRepo'
 import { PillNav } from '../PillNav'
 import { CtaBand } from './CtaBand'
 import { Hero } from './Hero'
+import { MadeBy } from './MadeBy'
 import { NewCarousel } from './NewCarousel'
 import { ProductSections } from './ProductSections'
 import { ProjectCard } from './ProjectCard'
@@ -187,15 +188,18 @@ export function HomeScreen() {
       </main>
 
       <footer className="home__foot">
-        <ShieldCheck size={14} strokeWidth={2} aria-hidden="true" />
-        {persisted === false ? (
-          <span data-testid="install-hint">Install Seamless from Chrome's address bar (⊕) so the browser never clears your projects.</span>
-        ) : (
-          <span>Projects are stored on this Mac and work offline.</span>
-        )}
-        <button className="home__foot-link" data-testid="home-credits" onClick={() => setCreditsOpen(true)}>
-          Credits
-        </button>
+        <div className="home__foot-row">
+          <ShieldCheck size={14} strokeWidth={2} aria-hidden="true" />
+          {persisted === false ? (
+            <span data-testid="install-hint">Install Seamless from Chrome's address bar (⊕) so the browser never clears your projects.</span>
+          ) : (
+            <span>Projects are stored on this Mac and work offline.</span>
+          )}
+          <button className="home__foot-link" data-testid="home-credits" onClick={() => setCreditsOpen(true)}>
+            Credits
+          </button>
+        </div>
+        <MadeBy />
       </footer>
       {creditsOpen && <CreditsDialog onClose={() => setCreditsOpen(false)} />}
     </div>

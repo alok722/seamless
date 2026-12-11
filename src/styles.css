@@ -811,12 +811,19 @@ button.topnav__link:disabled {
 
 .home__foot {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
   gap: 8px;
   padding: 20px 28px 28px;
   color: var(--subtle);
   font-size: 12.5px;
+}
+
+.home__foot-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
 }
 
 .home__foot-link {
@@ -833,6 +840,21 @@ button.topnav__link:disabled {
 
 .home__foot-link:hover {
   color: var(--text);
+}
+
+.made-by {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.made-by .home__foot-link {
+  margin-left: 0;
+}
+
+.made-by__heart {
+  margin-inline: -2px;
+  color: var(--pop-pink);
 }
 
 .modal--wide {
